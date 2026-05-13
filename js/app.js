@@ -410,6 +410,22 @@ function buildMARContent(p) {
   return html;
 }
 
+// Build parameter chips for a medication row. Highlights chips whose threshold is
+// breached by the patient's currently-recorded vitals.
+function buildParamChipsHTML(med, patient) {
+  const params = listHoldParams(med.holdParameters || {});
+  if (!params.length) return '';
+  const parsed   = parsePatientVitals(patient.vitals);
+  const evalRes  = evaluateHoldParameters(med, parsed);
+  const breachKeys = new Set(evalRes.breaches.map(b => b.key));
+  return `<div class="med-row-params" title="Hold parameters – auto-checked against current vitals">` +
+    params.map(p => {
+      const breached = breachKeys.has(p.key);
+      return `<span class="param-chip param-chip-sm ${breached?'param-chip-breach':''}">Hold ${escHtml(p.chipText)}${breached?' ⚠':''}</span>`;
+    }).join('') +
+    `</div>`;
+}
+
 function buildMedRow(p, med, medIdx, slot) {
   const key    = `${p.id}-${slot}-${medIdx}`;
   const status = computeScheduledStatus(med, key);
@@ -427,25 +443,34 @@ function buildMedRow(p, med, medIdx, slot) {
     'N/A': 'ms-held', 'See Note': 'ms-pending',
   }[status] || 'ms-pending';
 
+  // Detect any current breach so we can mark the row as "hold-recommended".
+  const parsedVitals = parsePatientVitals(p.vitals);
+  const evalRes      = evaluateHoldParameters(med, parsedVitals);
+  const breachClass  = evalRes.breaches.length ? 'med-row-breach' : '';
+
   let flags = '';
   if (med.controlledSubstance) flags += `<span class="med-flag flag-cs">C-II</span>`;
   if (med.highAlert)           flags += `<span class="med-flag flag-alert">HIGH ALERT</span>`;
   if (med.cytotoxic)           flags += `<span class="med-flag flag-cytotox">CYTOTOXIC</span>`;
   if (med.vitalRequired)       flags += `<span class="med-flag flag-vital">${med.vitalRequired.toUpperCase()} REQUIRED</span>`;
   if (med.behavioral)          flags += `<span class="med-flag flag-behav">BEHAVIORAL</span>`;
+  if (evalRes.breaches.length) flags += `<span class="med-flag flag-breach">HOLD ⚠</span>`;
+
+  const paramChips = buildParamChipsHTML(med, p);
 
   const isDocumented = !!doc;
   const yActive = doc && (doc.result === 'Given' || doc.result === 'N/A') ? 'yn-active-y' : '';
   const nActive = doc && (doc.result === 'Held' || doc.result === 'Refused' || doc.result === 'See Note') ? 'yn-active-n' : '';
 
   return `
-    <div class="med-row ${statusClass}"
+    <div class="med-row ${statusClass} ${breachClass}"
          data-med-row data-pt="${p.id}" data-med-idx="${medIdx}" data-slot="${slot}">
       <span class="med-row-status ${pillClass}">${status}</span>
       <div class="med-row-name">${escHtml(med.name)}</div>
       <div class="med-row-dose">${escHtml(med.dose)} · ${escHtml(med.route)}</div>
       <div class="med-row-detail">${escHtml(med.frequency)} · ${escHtml(med.indication)}</div>
       ${flags ? `<div class="med-row-flags">${flags}</div>` : ''}
+      ${paramChips}
       <div class="med-row-yn">
         <button class="yn-btn yn-y ${yActive}" data-yn="y"
                 data-pt="${p.id}" data-med-idx="${medIdx}" data-slot="${slot}">Y</button>
@@ -585,8 +610,10 @@ function continueYAfterHighAlert(ptId, medIdx, slot) {
   const p   = getPatientById(ptId);
   const med = p.medications[medIdx];
 
-  // Vitals interlock
-  if (med.vitalRequired) {
+  // Vitals/parameter interlock — open whenever an explicit vital is required OR
+  // any structured hold parameter exists on the order.
+  const hasParams = !!(med.holdParameters && Object.keys(med.holdParameters).length);
+  if (med.vitalRequired || hasParams) {
     openVitalsModal(ptId, medIdx, slot);
     return;
   }
@@ -672,37 +699,145 @@ function saveNReason() {
 
 // ─── VITALS INTERLOCK MODAL ───────────────────────────────────
 const VITAL_CONFIG = {
-  apical:  { label:'Apical Pulse', unit:'bpm',   guidance:'Hold if < 60 or > 100. Contact MD.' },
-  glucose: { label:'Blood Glucose', unit:'mg/dL', guidance:'Check sliding scale. Hold if < 70 or > 400.' },
-  inr:     { label:'INR',          unit:'',       guidance:'Hold Warfarin if INR > 3.5. Contact MD.' },
-  bp:      { label:'Systolic BP',  unit:'mmHg',   guidance:'Hold if SBP < 90 or > 180. Contact MD.' },
-  bp_hr:   { label:'BP & HR',      unit:'mmHg/bpm',guidance:'Hold if HR < 55 or SBP < 90.' },
-  hr:      { label:'Heart Rate',   unit:'bpm',    guidance:'Hold if HR < 55. Contact MD.' },
-  resp:    { label:'Respiratory Rate', unit:'/min',guidance:'Hold if resp < 12. Assess level of consciousness.' },
+  apical:  { label:'Apical Pulse',     unit:'bpm',     guidance:'Auscultate × 1 full minute. Compare against parameters below.' },
+  glucose: { label:'Blood Glucose',    unit:'mg/dL',   guidance:'Check sliding scale. Hold per parameters below.' },
+  inr:     { label:'INR',              unit:'',        guidance:'Hold per parameters below. Verify draw within 7 days.' },
+  bp:      { label:'Systolic BP',      unit:'mmHg',    guidance:'Compare against parameters below.' },
+  bp_hr:   { label:'BP & HR',          unit:'mmHg/bpm',guidance:'Verify both readings against parameters below.' },
+  hr:      { label:'Heart Rate',       unit:'bpm',     guidance:'Compare against parameters below.' },
+  resp:    { label:'Respiratory Rate', unit:'/min',    guidance:'Assess level of consciousness with reading.' },
 };
+
+// Render a vitals snapshot inside the interlock modal, marking each cell green/red.
+function renderVitalsSnapshot(parsed, breaches) {
+  const breachedFields = new Set(breaches.map(b => {
+    switch (b.key) {
+      case 'sbpMin': case 'sbpMax': return 'sbp';
+      case 'dbpMin': case 'dbpMax': return 'dbp';
+      case 'hrMin':  case 'hrMax':  case 'apicalMin': case 'apicalMax': return 'hr';
+      case 'respMin':case 'respMax':return 'resp';
+      case 'spo2Min':               return 'spo2';
+      case 'tempMin':case 'tempMax':return 'temp';
+      case 'glucoseMin': case 'glucoseMax': return 'glucose';
+      case 'inrMin': case 'inrMax': return 'inr';
+      case 'kMin':   case 'kMax':   return 'k';
+      default: return null;
+    }
+  }).filter(Boolean));
+  const cell = (label, val, field, suffix='') => {
+    const breached = breachedFields.has(field);
+    const cls = breached ? 'snap-cell snap-breach' : 'snap-cell';
+    const display = val == null ? '—' : `${val}${suffix}`;
+    return `<div class="${cls}"><span class="snap-lbl">${label}</span><span class="snap-val">${display}</span></div>`;
+  };
+  return `<div class="vitals-snapshot">
+    ${cell('BP', parsed.sbp != null ? `${parsed.sbp}/${parsed.dbp}` : null, 'sbp')}
+    ${cell('HR', parsed.hr,      'hr',   ' bpm')}
+    ${cell('RR', parsed.resp,    'resp', '/min')}
+    ${cell('SpO₂', parsed.spo2,  'spo2', '%')}
+    ${cell('Temp', parsed.temp,  'temp', '°F')}
+    ${cell('BG', parsed.glucose, 'glucose')}
+  </div>`;
+}
 
 function openVitalsModal(ptId, medIdx, slot) {
   const p   = getPatientById(ptId);
   const med = p.medications[medIdx];
   state.pendingDocTarget = { ptId, medIdx, slot };
 
-  const cfg = VITAL_CONFIG[med.vitalRequired] || { label: med.vitalRequired, unit:'', guidance:'' };
-  qs('#vitals-modal-title').textContent = `Check: ${cfg.label}`;
+  const cfg = VITAL_CONFIG[med.vitalRequired] || { label: med.vitalRequired || 'Vital Sign', unit:'', guidance:'' };
+  const parsed   = parsePatientVitals(p.vitals);
+  const evalRes  = evaluateHoldParameters(med, parsed);
+  const params   = listHoldParams(med.holdParameters || {});
+  const customs  = (med.holdParameters && med.holdParameters.custom) || [];
+
+  qs('#vitals-modal-title').textContent = `Parameter Check: ${cfg.label}`;
   qs('#vitals-interlock-info').innerHTML =
-    `<strong>${escHtml(med.name)} ${escHtml(med.dose)}</strong> requires verification of <strong>${cfg.label}</strong> before administration.`;
-  qs('#vitals-field-label').textContent = cfg.label;
+    `<strong>${escHtml(med.name)} ${escHtml(med.dose)}</strong> requires verification of <strong>${cfg.label}</strong> before administration. ` +
+    `Current readings are auto-checked against the hold parameters below.`;
+  qs('#vitals-field-label').textContent = cfg.label + ' (re-verify)';
   qs('#vitals-unit').textContent        = cfg.unit;
   qs('#vitals-param-guidance').textContent = cfg.guidance;
   qs('#vitals-interlock-value').value   = '';
+
+  // Snapshot of current vitals with breached cells highlighted
+  const snapEl = qs('#vitals-snapshot-wrap');
+  if (snapEl) snapEl.innerHTML = renderVitalsSnapshot(parsed, evalRes.breaches);
+
+  // Parameter list rendering
+  const paramEl = qs('#vitals-param-list');
+  if (paramEl) {
+    if (!params.length && !customs.length) {
+      paramEl.innerHTML = '<div class="param-empty">No threshold rules on this order.</div>';
+    } else {
+      const breachKeys = new Set(evalRes.breaches.map(b => b.key));
+      let html = '<div class="param-chip-row">';
+      params.forEach(pInfo => {
+        const breached = breachKeys.has(pInfo.key);
+        html += `<span class="param-chip ${breached?'param-chip-breach':''}">Hold ${escHtml(pInfo.chipText)}${breached?' ⚠':''}</span>`;
+      });
+      html += '</div>';
+      if (customs.length) {
+        html += '<ul class="param-custom-list">' +
+          customs.map(c => `<li>• ${escHtml(c)}</li>`).join('') +
+        '</ul>';
+      }
+      paramEl.innerHTML = html;
+    }
+  }
+
+  // Breach banner + Hold button
+  const banner   = qs('#vitals-breach-banner');
+  const holdBtn  = qs('#vitals-hold-param');
+  if (banner && holdBtn) {
+    if (evalRes.breaches.length) {
+      banner.innerHTML = '🚫 <strong>HOLD INDICATED</strong> – ' +
+        evalRes.breaches.map(b => `<span class="breach-reading">${escHtml(b.reading)}</span>`).join(' · ') +
+        '. Verify reading, then hold per parameter and notify provider.';
+      banner.hidden = false;
+      holdBtn.hidden = false;
+      holdBtn.dataset.reason = 'Hold per parameter: ' + evalRes.breaches.map(b => b.rule).join(', ');
+    } else {
+      banner.hidden = true;
+      holdBtn.hidden = true;
+    }
+  }
+
   openModal('modal-vitals');
 }
 
-function proceedFromVitals() {
-  const val = qs('#vitals-interlock-value').value.trim();
-  if (!val) { toast('Please enter the vital sign value', 'error'); return; }
-  closeModal('modal-vitals');
-
+// One-click hold from the vitals modal when a breach is detected.
+function holdPerParameter() {
+  const btn = qs('#vitals-hold-param');
+  const reason = (btn && btn.dataset.reason) || 'Lab Value – Hold Per Parameters';
   const { ptId, medIdx, slot } = state.pendingDocTarget;
+  const key = `${ptId}-${slot}-${medIdx}`;
+  state.docMap.set(key, {
+    result: 'Held',
+    reason,
+    timeGiven: nowForInput(),
+    initials: '',
+    notes: '',
+    ts: Date.now(),
+  });
+  closeModal('modal-vitals');
+  toast('Held per parameter – notify provider', 'warn');
+  refreshEmarView();
+}
+
+function proceedFromVitals() {
+  const { ptId, medIdx, slot } = state.pendingDocTarget;
+  const p   = getPatientById(ptId);
+  const med = p.medications[medIdx];
+  const val = qs('#vitals-interlock-value').value.trim();
+  // Re-entered reading required only when the order specifies a single-vital
+  // interlock (e.g. apical pulse, INR, glucose). Pure parameter-driven checks
+  // can be confirmed against the on-screen snapshot.
+  if (med.vitalRequired && !val) {
+    toast('Please re-verify the vital sign value', 'error');
+    return;
+  }
+  closeModal('modal-vitals');
   continueYAfterVitals(ptId, medIdx, slot, val);
 }
 
@@ -860,6 +995,39 @@ function openMedDocModal(ptId, medIdx, slot) {
     instrEl.hidden = false;
   } else {
     instrEl.hidden = true;
+  }
+
+  // Hold-parameter panel in the detail modal: shows every threshold rule on the
+  // order, marks any rule currently breached by the patient's vitals.
+  const paramPanel = qs('#med-doc-params');
+  if (paramPanel) {
+    const params  = listHoldParams(med.holdParameters || {});
+    const customs = (med.holdParameters && med.holdParameters.custom) || [];
+    if (!params.length && !customs.length) {
+      paramPanel.hidden = true;
+      paramPanel.innerHTML = '';
+    } else {
+      const parsed = parsePatientVitals(p.vitals);
+      const ev     = evaluateHoldParameters(med, parsed);
+      const breachKeys = new Set(ev.breaches.map(b => b.key));
+      let html = '<div class="param-panel-title">Hold Parameters</div>';
+      if (params.length) {
+        html += '<div class="param-chip-row">' +
+          params.map(p2 => `<span class="param-chip ${breachKeys.has(p2.key)?'param-chip-breach':''}">Hold ${escHtml(p2.chipText)}${breachKeys.has(p2.key)?' ⚠':''}</span>`).join('') +
+          '</div>';
+      }
+      if (customs.length) {
+        html += '<ul class="param-custom-list">' +
+          customs.map(c => `<li>• ${escHtml(c)}</li>`).join('') +
+        '</ul>';
+      }
+      if (ev.breaches.length) {
+        html += '<div class="param-breach-line">🚫 Current vitals breach: ' +
+          ev.breaches.map(b => escHtml(b.reading)).join(' · ') + '</div>';
+      }
+      paramPanel.innerHTML = html;
+      paramPanel.hidden = false;
+    }
   }
 
   qs('#med-doc-dispensed').innerHTML = med.dispensedSupply
@@ -1326,6 +1494,8 @@ function init() {
   qs('#vitals-modal-close').addEventListener('click', () => closeModal('modal-vitals'));
   qs('#vitals-cancel').addEventListener('click',  () => closeModal('modal-vitals'));
   qs('#vitals-proceed').addEventListener('click', proceedFromVitals);
+  const _vHold = qs('#vitals-hold-param');
+  if (_vHold) _vHold.addEventListener('click', holdPerParameter);
 
   qs('#modal-n-reason').addEventListener('click', e => { if (e.target === qs('#modal-n-reason')) closeModal('modal-n-reason'); });
   qs('#n-reason-close').addEventListener('click',  () => closeModal('modal-n-reason'));

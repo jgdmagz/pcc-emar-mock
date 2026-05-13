@@ -10,42 +10,253 @@ const SHIFTS = {
 };
 
 // ─── MED METADATA LOOKUP ──────────────────────────────────────────────────────
-// cs=controlled substance, vital=parameter required before giving, alert=high alert, behavioral=psych med
+// cs=controlled substance, vital=parameter required before giving, alert=high alert,
+// behavioral=psych med, params=hold-parameter defaults applied automatically.
+//
+// Hold-parameter schema (all keys optional; null means "no rule"):
+//   sbpMin / sbpMax       — systolic BP (mmHg)
+//   dbpMin / dbpMax       — diastolic BP (mmHg)
+//   mapMin                — mean arterial pressure (mmHg)
+//   hrMin  / hrMax        — heart rate (bpm)
+//   apicalMin / apicalMax — apical pulse (bpm) — requires 1-min auscultation
+//   respMin / respMax     — respiratory rate (/min)
+//   spo2Min               — pulse oximetry (%)
+//   tempMin / tempMax     — temperature (°F)
+//   glucoseMin / glucoseMax — capillary blood glucose (mg/dL)
+//   inrMin / inrMax       — international normalised ratio
+//   kMin   / kMax         — serum potassium (mEq/L) — manual lab entry
+//   weightGainMax         — daily weight gain (lb) — heart-failure trigger
+//   sedationMax           — Pasero sedation scale (1–4)
+//   painMin               — minimum NRS to administer (PRN)
+//   custom                — array of free-text rules that cannot be auto-checked
 const MED_METADATA = {
-  'Morphine SR':              { cs: true,  vital: 'resp',    alert: true,  behavioral: false, cytotoxic: false },
-  'Morphine Concentrate':     { cs: true,  vital: 'resp',    alert: true,  behavioral: false, cytotoxic: false },
-  'Morphine IR':              { cs: true,  vital: 'resp',    alert: true,  behavioral: false, cytotoxic: false },
-  'Oxycodone IR':             { cs: true,  vital: 'resp',    alert: true,  behavioral: false, cytotoxic: false },
-  'Oxycodone CR':             { cs: true,  vital: 'resp',    alert: true,  behavioral: false, cytotoxic: false },
-  'Pregabalin':               { cs: true,  vital: null,      alert: false, behavioral: false, cytotoxic: false },
-  'Lorazepam':                { cs: true,  vital: 'resp',    alert: false, behavioral: true,  cytotoxic: false },
-  'Clonazepam':               { cs: true,  vital: null,      alert: false, behavioral: true,  cytotoxic: false },
-  'Diazepam':                 { cs: true,  vital: null,      alert: false, behavioral: true,  cytotoxic: false },
-  'Midazolam':                { cs: true,  vital: 'resp',    alert: true,  behavioral: false, cytotoxic: false },
-  'Glycopyrrolate':           { cs: false, vital: null,      alert: false, behavioral: false, cytotoxic: false },
-  'Haloperidol':              { cs: false, vital: null,      alert: false, behavioral: true,  cytotoxic: false },
-  'Quetiapine':               { cs: false, vital: 'bp',      alert: false, behavioral: true,  cytotoxic: false },
-  'Mirtazapine':              { cs: false, vital: null,      alert: false, behavioral: true,  cytotoxic: false },
-  'Sertraline':               { cs: false, vital: null,      alert: false, behavioral: true,  cytotoxic: false },
-  'Baclofen':                 { cs: false, vital: null,      alert: false, behavioral: false, cytotoxic: false },
-  'Tizanidine':               { cs: false, vital: 'bp',      alert: false, behavioral: false, cytotoxic: false },
-  'Digoxin':                  { cs: false, vital: 'apical',  alert: true,  behavioral: false, cytotoxic: false },
-  'Warfarin':                 { cs: false, vital: 'inr',     alert: true,  behavioral: false, cytotoxic: false },
-  'Insulin Glargine':         { cs: false, vital: 'glucose', alert: true,  behavioral: false, cytotoxic: false },
-  'Insulin Lispro':           { cs: false, vital: 'glucose', alert: true,  behavioral: false, cytotoxic: false },
-  'Insulin Lispro (SS)':      { cs: false, vital: 'glucose', alert: true,  behavioral: false, cytotoxic: false },
-  'Insulin Regular SS':       { cs: false, vital: 'glucose', alert: true,  behavioral: false, cytotoxic: false },
-  'Carvedilol':               { cs: false, vital: 'bp_hr',   alert: false, behavioral: false, cytotoxic: false },
-  'Metoprolol Succinate':     { cs: false, vital: 'hr',      alert: false, behavioral: false, cytotoxic: false },
-  'Furosemide':               { cs: false, vital: 'bp',      alert: false, behavioral: false, cytotoxic: false },
-  'Hydroxyurea':              { cs: false, vital: null,      alert: true,  behavioral: false, cytotoxic: true  },
-  'Enoxaparin':               { cs: false, vital: null,      alert: true,  behavioral: false, cytotoxic: false },
-  'Epoetin Alfa':             { cs: false, vital: 'bp',      alert: false, behavioral: false, cytotoxic: false },
-  'Nitroglycerin SL':         { cs: false, vital: 'bp',      alert: true,  behavioral: false, cytotoxic: false },
+  // ── Opioids (respiratory depression) ─────────────────────────────────────
+  'Morphine SR':              { cs:true,  vital:'resp',    alert:true,  behavioral:false, cytotoxic:false, params:{ respMin:10, sedationMax:3, sbpMin:90 } },
+  'Morphine Concentrate':     { cs:true,  vital:'resp',    alert:true,  behavioral:false, cytotoxic:false, params:{ respMin:10, sedationMax:3, sbpMin:90 } },
+  'Morphine IR':              { cs:true,  vital:'resp',    alert:true,  behavioral:false, cytotoxic:false, params:{ respMin:10, sedationMax:3, sbpMin:90 } },
+  'Oxycodone IR':             { cs:true,  vital:'resp',    alert:true,  behavioral:false, cytotoxic:false, params:{ respMin:10, sedationMax:3, sbpMin:90 } },
+  'Oxycodone CR':             { cs:true,  vital:'resp',    alert:true,  behavioral:false, cytotoxic:false, params:{ respMin:10, sedationMax:3, sbpMin:90 } },
+  'Hydromorphone':            { cs:true,  vital:'resp',    alert:true,  behavioral:false, cytotoxic:false, params:{ respMin:10, sedationMax:3, sbpMin:90 } },
+  'Fentanyl':                 { cs:true,  vital:'resp',    alert:true,  behavioral:false, cytotoxic:false, params:{ respMin:10, sedationMax:3, sbpMin:90 } },
+  'Tramadol':                 { cs:true,  vital:'resp',    alert:false, behavioral:false, cytotoxic:false, params:{ respMin:12, sedationMax:3 } },
+  // ── Adjuvant analgesics ──────────────────────────────────────────────────
+  'Pregabalin':               { cs:true,  vital:null,      alert:false, behavioral:false, cytotoxic:false, params:{ sedationMax:3 } },
+  'Gabapentin':               { cs:false, vital:null,      alert:false, behavioral:false, cytotoxic:false, params:{ sedationMax:3 } },
+  // ── Benzodiazepines (respiratory + sedation) ─────────────────────────────
+  'Lorazepam':                { cs:true,  vital:'resp',    alert:false, behavioral:true,  cytotoxic:false, params:{ respMin:12, sedationMax:3 } },
+  'Clonazepam':               { cs:true,  vital:'resp',    alert:false, behavioral:true,  cytotoxic:false, params:{ respMin:12, sedationMax:3 } },
+  'Diazepam':                 { cs:true,  vital:'resp',    alert:false, behavioral:true,  cytotoxic:false, params:{ respMin:12, sedationMax:3 } },
+  'Midazolam':                { cs:true,  vital:'resp',    alert:true,  behavioral:false, cytotoxic:false, params:{ respMin:12, sedationMax:3, spo2Min:92 } },
+  // ── Antipsychotics / behavioural ─────────────────────────────────────────
+  'Glycopyrrolate':           { cs:false, vital:null,      alert:false, behavioral:false, cytotoxic:false, params:{ hrMax:120 } },
+  'Haloperidol':              { cs:false, vital:'bp',      alert:false, behavioral:true,  cytotoxic:false, params:{ sbpMin:90, custom:['Assess QTc if available – hold if QTc > 500 ms'] } },
+  'Quetiapine':               { cs:false, vital:'bp',      alert:false, behavioral:true,  cytotoxic:false, params:{ sbpMin:90, hrMax:120 } },
+  'Risperidone':              { cs:false, vital:'bp',      alert:false, behavioral:true,  cytotoxic:false, params:{ sbpMin:90 } },
+  'Olanzapine':               { cs:false, vital:'bp',      alert:false, behavioral:true,  cytotoxic:false, params:{ sbpMin:90 } },
+  'Mirtazapine':              { cs:false, vital:null,      alert:false, behavioral:true,  cytotoxic:false, params:{ sedationMax:3 } },
+  'Sertraline':               { cs:false, vital:null,      alert:false, behavioral:true,  cytotoxic:false },
+  'Benztropine':              { cs:false, vital:null,      alert:false, behavioral:false, cytotoxic:false, params:{ hrMax:120 } },
+  // ── Spasmolytics / muscle relaxants ──────────────────────────────────────
+  'Baclofen':                 { cs:false, vital:null,      alert:false, behavioral:false, cytotoxic:false, params:{ sedationMax:3, custom:['Do NOT discontinue abruptly – withdrawal seizure risk'] } },
+  'Tizanidine':               { cs:false, vital:'bp',      alert:false, behavioral:false, cytotoxic:false, params:{ sbpMin:90, hrMin:50 } },
+  // ── Cardiac glycosides / antiarrhythmics ─────────────────────────────────
+  'Digoxin':                  { cs:false, vital:'apical',  alert:true,  behavioral:false, cytotoxic:false, params:{ apicalMin:60, apicalMax:100, kMin:3.5, custom:['Auscultate apical pulse × 1 full minute','Verify most recent serum K⁺ ≥ 3.5 mEq/L'] } },
+  'Amiodarone':               { cs:false, vital:'bp_hr',   alert:true,  behavioral:false, cytotoxic:false, params:{ hrMin:55, sbpMin:90 } },
+  // ── Anticoagulants ───────────────────────────────────────────────────────
+  'Warfarin':                 { cs:false, vital:'inr',     alert:true,  behavioral:false, cytotoxic:false, params:{ inrMax:3.5, custom:['Verify INR drawn within last 7 days','Assess for active bleeding'] } },
+  'Enoxaparin':               { cs:false, vital:null,      alert:true,  behavioral:false, cytotoxic:false, params:{ custom:['Assess for active bleeding / black stool','Verify platelets ≥ 100 K/µL'] } },
+  'Heparin':                  { cs:false, vital:null,      alert:true,  behavioral:false, cytotoxic:false, params:{ custom:['Verify aPTT/anti-Xa within order range','Assess for bleeding'] } },
+  // ── Insulin / glucose ────────────────────────────────────────────────────
+  'Insulin Glargine':         { cs:false, vital:'glucose', alert:true,  behavioral:false, cytotoxic:false, params:{ glucoseMin:70 } },
+  'Insulin Lispro':           { cs:false, vital:'glucose', alert:true,  behavioral:false, cytotoxic:false, params:{ glucoseMin:70 } },
+  'Insulin Lispro (SS)':      { cs:false, vital:'glucose', alert:true,  behavioral:false, cytotoxic:false, params:{ glucoseMin:70 } },
+  'Insulin Regular SS':       { cs:false, vital:'glucose', alert:true,  behavioral:false, cytotoxic:false, params:{ glucoseMin:70 } },
+  'Insulin Aspart':           { cs:false, vital:'glucose', alert:true,  behavioral:false, cytotoxic:false, params:{ glucoseMin:70 } },
+  'Glipizide':                { cs:false, vital:'glucose', alert:false, behavioral:false, cytotoxic:false, params:{ glucoseMin:80 } },
+  'Metformin':                { cs:false, vital:null,      alert:false, behavioral:false, cytotoxic:false, params:{ custom:['Hold 48 h before IV contrast','Hold if eGFR < 30 mL/min/1.73 m²'] } },
+  // ── Beta-blockers (HR + BP) ──────────────────────────────────────────────
+  'Carvedilol':               { cs:false, vital:'bp_hr',   alert:false, behavioral:false, cytotoxic:false, params:{ hrMin:55, sbpMin:90 } },
+  'Metoprolol Tartrate':      { cs:false, vital:'bp_hr',   alert:false, behavioral:false, cytotoxic:false, params:{ hrMin:55, sbpMin:90 } },
+  'Metoprolol Succinate':     { cs:false, vital:'bp_hr',   alert:false, behavioral:false, cytotoxic:false, params:{ hrMin:55, sbpMin:90 } },
+  'Atenolol':                 { cs:false, vital:'bp_hr',   alert:false, behavioral:false, cytotoxic:false, params:{ hrMin:55, sbpMin:90 } },
+  'Bisoprolol':               { cs:false, vital:'bp_hr',   alert:false, behavioral:false, cytotoxic:false, params:{ hrMin:55, sbpMin:90 } },
+  'Propranolol':              { cs:false, vital:'bp_hr',   alert:false, behavioral:false, cytotoxic:false, params:{ hrMin:55, sbpMin:90 } },
+  // ── ACEi / ARB (renin-angiotensin) ───────────────────────────────────────
+  'Lisinopril':               { cs:false, vital:'bp',      alert:false, behavioral:false, cytotoxic:false, params:{ sbpMin:90, kMax:5.5 } },
+  'Enalapril':                { cs:false, vital:'bp',      alert:false, behavioral:false, cytotoxic:false, params:{ sbpMin:90, kMax:5.5 } },
+  'Captopril':                { cs:false, vital:'bp',      alert:false, behavioral:false, cytotoxic:false, params:{ sbpMin:90, kMax:5.5 } },
+  'Ramipril':                 { cs:false, vital:'bp',      alert:false, behavioral:false, cytotoxic:false, params:{ sbpMin:90, kMax:5.5 } },
+  'Losartan':                 { cs:false, vital:'bp',      alert:false, behavioral:false, cytotoxic:false, params:{ sbpMin:90, kMax:5.5 } },
+  'Valsartan':                { cs:false, vital:'bp',      alert:false, behavioral:false, cytotoxic:false, params:{ sbpMin:90, kMax:5.5 } },
+  // ── Calcium-channel blockers ─────────────────────────────────────────────
+  'Amlodipine':               { cs:false, vital:'bp',      alert:false, behavioral:false, cytotoxic:false, params:{ sbpMin:90 } },
+  'Diltiazem':                { cs:false, vital:'bp_hr',   alert:false, behavioral:false, cytotoxic:false, params:{ sbpMin:90, hrMin:55 } },
+  'Verapamil':                { cs:false, vital:'bp_hr',   alert:false, behavioral:false, cytotoxic:false, params:{ sbpMin:90, hrMin:55 } },
+  // ── Diuretics ────────────────────────────────────────────────────────────
+  'Furosemide':               { cs:false, vital:'bp',      alert:false, behavioral:false, cytotoxic:false, params:{ sbpMin:90, kMin:3.0, custom:['Document daily weight','Strict I&O'] } },
+  'Bumetanide':               { cs:false, vital:'bp',      alert:false, behavioral:false, cytotoxic:false, params:{ sbpMin:90, kMin:3.0 } },
+  'Hydrochlorothiazide':      { cs:false, vital:'bp',      alert:false, behavioral:false, cytotoxic:false, params:{ sbpMin:90, kMin:3.0 } },
+  'Spironolactone':           { cs:false, vital:null,      alert:false, behavioral:false, cytotoxic:false, params:{ kMax:5.5 } },
+  // ── Potassium replacement ────────────────────────────────────────────────
+  'Potassium Chloride':       { cs:false, vital:null,      alert:true,  behavioral:false, cytotoxic:false, params:{ kMax:5.0, custom:['Verify K⁺ < 5.0 mEq/L before administration','Verify adequate urine output'] } },
+  // ── Cytotoxic / hematology ───────────────────────────────────────────────
+  'Hydroxyurea':              { cs:false, vital:null,      alert:true,  behavioral:false, cytotoxic:true,  params:{ custom:['Verify ANC ≥ 2000 / platelets ≥ 80 K','Wear chemo gloves; double-bag waste'] } },
+  'Epoetin Alfa':             { cs:false, vital:'bp',      alert:false, behavioral:false, cytotoxic:false, params:{ sbpMax:180, custom:['Hold if Hgb > 11 g/dL','Verify BP controlled'] } },
+  'Ferrous Sulfate':          { cs:false, vital:null,      alert:false, behavioral:false, cytotoxic:false },
+  // ── Nitrates / antianginals ──────────────────────────────────────────────
+  'Nitroglycerin SL':         { cs:false, vital:'bp',      alert:true,  behavioral:false, cytotoxic:false, params:{ sbpMin:90, hrMin:50, custom:['Verify no PDE-5 inhibitor (sildenafil) within 24 h'] } },
+  'Isosorbide Mononitrate':   { cs:false, vital:'bp',      alert:false, behavioral:false, cytotoxic:false, params:{ sbpMin:90 } },
+  'Isosorbide Dinitrate':     { cs:false, vital:'bp',      alert:false, behavioral:false, cytotoxic:false, params:{ sbpMin:90 } },
+  // ── Respiratory ──────────────────────────────────────────────────────────
+  'Albuterol Inhaler':        { cs:false, vital:null,      alert:false, behavioral:false, cytotoxic:false, params:{ hrMax:130 } },
+  'Albuterol Nebulizer':      { cs:false, vital:null,      alert:false, behavioral:false, cytotoxic:false, params:{ hrMax:130 } },
+  // ── Anti-Parkinson (timing not vitals-based) ─────────────────────────────
+  'Carbidopa-Levodopa':       { cs:false, vital:null,      alert:false, behavioral:false, cytotoxic:false, params:{ custom:['Give 30 min BEFORE meals','Avoid high-protein foods/dairy within 2 h'] } },
+  // ── Other commonly-held meds ─────────────────────────────────────────────
+  'Tamsulosin':               { cs:false, vital:'bp',      alert:false, behavioral:false, cytotoxic:false, params:{ sbpMin:90 } },
+  'Oxybutynin':               { cs:false, vital:null,      alert:false, behavioral:false, cytotoxic:false, params:{ hrMax:120 } },
+  'Levothyroxine':            { cs:false, vital:'hr',      alert:false, behavioral:false, cytotoxic:false, params:{ hrMax:120 } },
+  'Donepezil':                { cs:false, vital:'hr',      alert:false, behavioral:false, cytotoxic:false, params:{ hrMin:55 } },
+  'Memantine':                { cs:false, vital:null,      alert:false, behavioral:false, cytotoxic:false },
+  'Sevelamer Carbonate':      { cs:false, vital:null,      alert:false, behavioral:false, cytotoxic:false, params:{ custom:['Give WITH meals','Do not crush'] } },
+  'Calcitriol':               { cs:false, vital:null,      alert:false, behavioral:false, cytotoxic:false, params:{ custom:['Verify serum Ca within target before dosing'] } },
+  'Allopurinol':              { cs:false, vital:null,      alert:false, behavioral:false, cytotoxic:false },
+  'Colchicine':               { cs:false, vital:null,      alert:false, behavioral:false, cytotoxic:false, params:{ custom:['Renal-adjust per eGFR','Hold for diarrhoea / GI symptoms'] } },
+  'Alendronate':              { cs:false, vital:null,      alert:false, behavioral:false, cytotoxic:false, params:{ custom:['Empty stomach','Remain UPRIGHT ≥ 30 min after dose'] } },
 };
 
 function getMedMeta(name) {
-  return MED_METADATA[name] || { cs: false, vital: null, alert: false, behavioral: false, cytotoxic: false };
+  return MED_METADATA[name] || { cs:false, vital:null, alert:false, behavioral:false, cytotoxic:false, params:null };
+}
+
+// ─── HOLD-PARAMETER UTILITIES ─────────────────────────────────────────────────
+// Authoritative key order – used for stable chip rendering & summary formatting.
+const HOLD_PARAM_KEYS = [
+  'sbpMin','sbpMax','dbpMin','dbpMax','mapMin',
+  'hrMin','hrMax','apicalMin','apicalMax',
+  'respMin','respMax','spo2Min',
+  'tempMin','tempMax',
+  'glucoseMin','glucoseMax',
+  'inrMin','inrMax',
+  'kMin','kMax',
+  'weightGainMax','sedationMax','painMin',
+];
+
+// Friendly chip text per key. The "Hold " prefix is added by the renderer.
+function formatHoldChip(key, val) {
+  switch (key) {
+    case 'sbpMin':       return `SBP < ${val}`;
+    case 'sbpMax':       return `SBP > ${val}`;
+    case 'dbpMin':       return `DBP < ${val}`;
+    case 'dbpMax':       return `DBP > ${val}`;
+    case 'mapMin':       return `MAP < ${val}`;
+    case 'hrMin':        return `HR < ${val}`;
+    case 'hrMax':        return `HR > ${val}`;
+    case 'apicalMin':    return `Apical < ${val}`;
+    case 'apicalMax':    return `Apical > ${val}`;
+    case 'respMin':      return `RR < ${val}`;
+    case 'respMax':      return `RR > ${val}`;
+    case 'spo2Min':      return `SpO₂ < ${val}%`;
+    case 'tempMin':      return `Temp < ${val}°F`;
+    case 'tempMax':      return `Temp > ${val}°F`;
+    case 'glucoseMin':   return `BG < ${val}`;
+    case 'glucoseMax':   return `BG > ${val}`;
+    case 'inrMin':       return `INR < ${val}`;
+    case 'inrMax':       return `INR > ${val}`;
+    case 'kMin':         return `K⁺ < ${val}`;
+    case 'kMax':         return `K⁺ > ${val}`;
+    case 'weightGainMax':return `Wt gain > ${val} lb`;
+    case 'sedationMax':  return `Sedation > ${val}`;
+    case 'painMin':      return `Pain < ${val}`;
+    default:             return `${key}=${val}`;
+  }
+}
+
+// Returns an array of { key, value, chipText } in canonical order.
+function listHoldParams(params) {
+  if (!params) return [];
+  return HOLD_PARAM_KEYS
+    .filter(k => params[k] != null)
+    .map(k => ({ key:k, value:params[k], chipText:formatHoldChip(k, params[k]) }));
+}
+
+// Parse the patient.vitals object into numeric fields used for breach checks.
+function parsePatientVitals(v) {
+  if (!v) return {};
+  const out = {};
+  if (v.bp) {
+    const m = String(v.bp).match(/(\d+)\s*\/\s*(\d+)/);
+    if (m) { out.sbp = +m[1]; out.dbp = +m[2]; out.map = Math.round((+m[1] + 2*+m[2]) / 3); }
+  }
+  if (v.hr)   { const n = parseInt(v.hr, 10);   if (!isNaN(n)) { out.hr = n; out.apical = n; } }
+  if (v.resp) { const n = parseInt(v.resp, 10); if (!isNaN(n)) out.resp = n; }
+  if (v.spo2) { const m = String(v.spo2).match(/\d+/); if (m) out.spo2 = +m[0]; }
+  if (v.temp) { const m = String(v.temp).match(/[\d.]+/); if (m) out.temp = parseFloat(m[0]); }
+  if (v.bs && v.bs !== '—') { const n = parseInt(v.bs, 10); if (!isNaN(n)) out.glucose = n; }
+  if (v.inr)  { const n = parseFloat(v.inr); if (!isNaN(n)) out.inr = n; }
+  if (v.k)    { const n = parseFloat(v.k);   if (!isNaN(n)) out.k = n; }
+  if (v.weightGain != null) { const n = parseFloat(v.weightGain); if (!isNaN(n)) out.weightGain = n; }
+  if (v.sedation != null)   { const n = parseFloat(v.sedation);   if (!isNaN(n)) out.sedation = n; }
+  return out;
+}
+
+// Compare a parameter against a parsed-vitals reading. Returns a breach descriptor
+// when the rule is violated, otherwise null. "Missing" readings are not breaches
+// (the nurse will be prompted to obtain the value via the interlock modal).
+function checkHoldParam(key, threshold, parsed) {
+  const get = (field) => (parsed && parsed[field] != null ? parsed[field] : null);
+  let current, op, field, label;
+  switch (key) {
+    case 'sbpMin':     field='sbp';     label='SBP';     op='<'; break;
+    case 'sbpMax':     field='sbp';     label='SBP';     op='>'; break;
+    case 'dbpMin':     field='dbp';     label='DBP';     op='<'; break;
+    case 'dbpMax':     field='dbp';     label='DBP';     op='>'; break;
+    case 'mapMin':     field='map';     label='MAP';     op='<'; break;
+    case 'hrMin':      field='hr';      label='HR';      op='<'; break;
+    case 'hrMax':      field='hr';      label='HR';      op='>'; break;
+    case 'apicalMin':  field='apical';  label='Apical';  op='<'; break;
+    case 'apicalMax':  field='apical';  label='Apical';  op='>'; break;
+    case 'respMin':    field='resp';    label='RR';      op='<'; break;
+    case 'respMax':    field='resp';    label='RR';      op='>'; break;
+    case 'spo2Min':    field='spo2';    label='SpO₂';    op='<'; break;
+    case 'tempMin':    field='temp';    label='Temp';    op='<'; break;
+    case 'tempMax':    field='temp';    label='Temp';    op='>'; break;
+    case 'glucoseMin': field='glucose'; label='BG';      op='<'; break;
+    case 'glucoseMax': field='glucose'; label='BG';      op='>'; break;
+    case 'inrMin':     field='inr';     label='INR';     op='<'; break;
+    case 'inrMax':     field='inr';     label='INR';     op='>'; break;
+    case 'kMin':       field='k';       label='K⁺';      op='<'; break;
+    case 'kMax':       field='k';       label='K⁺';      op='>'; break;
+    case 'sedationMax':field='sedation';label='Sedation';op='>'; break;
+    default: return null;
+  }
+  current = get(field);
+  if (current == null) return null;
+  const breached = op === '<' ? current < threshold : current > threshold;
+  if (!breached) return null;
+  return { key, label, current, threshold, op, rule:`${label} ${op} ${threshold}`,
+           reading:`${label} ${current} ${op} ${threshold}` };
+}
+
+// Evaluate all parameters on a med against parsed vitals. Returns breaches & missing.
+function evaluateHoldParameters(med, parsedVitals) {
+  const params = med.holdParameters || {};
+  const breaches = [];
+  const missing  = [];
+  HOLD_PARAM_KEYS.forEach(k => {
+    if (params[k] == null) return;
+    const breach = checkHoldParam(k, params[k], parsedVitals);
+    if (breach) { breaches.push(breach); return; }
+    // Track which thresholds couldn't be evaluated because vitals are missing.
+    const fieldMap = { sbpMin:'sbp', sbpMax:'sbp', dbpMin:'dbp', dbpMax:'dbp',
+      mapMin:'map', hrMin:'hr', hrMax:'hr', apicalMin:'apical', apicalMax:'apical',
+      respMin:'resp', respMax:'resp', spo2Min:'spo2', tempMin:'temp', tempMax:'temp',
+      glucoseMin:'glucose', glucoseMax:'glucose', inrMin:'inr', inrMax:'inr',
+      kMin:'k', kMax:'k', sedationMax:'sedation' };
+    const f = fieldMap[k];
+    if (f && (!parsedVitals || parsedVitals[f] == null)) missing.push({ key:k, label:formatHoldChip(k, params[k]) });
+  });
+  return { shouldHold: breaches.length > 0, breaches, missing };
 }
 
 function makeDispensedSupply(name, dose, route) {
@@ -60,6 +271,20 @@ function makeDispensedSupply(name, dose, route) {
 // Enrich a medication object with metadata
 function enrichMed(med) {
   const meta = getMedMeta(med.name);
+  // Merge class-default parameters with any per-prescription override.
+  // Per-med values win; setting a field to null in `med.holdParameters` removes it.
+  const defaults = meta.params || {};
+  const override = med.holdParameters || {};
+  const merged = { ...defaults };
+  Object.keys(override).forEach(k => {
+    if (override[k] === null) delete merged[k];
+    else merged[k] = override[k];
+  });
+  // Merge custom-rule arrays.
+  const customSet = [];
+  if (Array.isArray(defaults.custom)) defaults.custom.forEach(s => customSet.push(s));
+  if (Array.isArray(override.custom)) override.custom.forEach(s => customSet.push(s));
+  if (customSet.length) merged.custom = Array.from(new Set(customSet));
   return {
     ...med,
     dispensedSupply: med.dispensedSupply || makeDispensedSupply(med.name, med.dose, med.route),
@@ -68,6 +293,7 @@ function enrichMed(med) {
     highAlert: meta.alert,
     behavioral: meta.behavioral,
     cytotoxic: meta.cytotoxic,
+    holdParameters: Object.keys(merged).length ? merged : null,
   };
 }
 
@@ -162,7 +388,8 @@ const PATIENT_POOL = [
     precautions:{swallow:false,fallRisk:false,isolation:null},
     vitals:{bp:'145/90',hr:'88',temp:'98.6°F',resp:'18',spo2:'94%',bs:'—',recordedAt:'06:30'},
     medications:[
-      enrichMed({name:'Furosemide',dose:'40 mg',route:'PO',scheduledTime:'0800',indication:'CHF – diuresis',icd10:'I50.9',frequency:'Daily',specialInstructions:'Monitor daily weight. Hold if SBP < 90'}),
+      enrichMed({name:'Furosemide',dose:'40 mg',route:'PO',scheduledTime:'0800',indication:'CHF – diuresis',icd10:'I50.9',frequency:'Daily',specialInstructions:'Monitor daily weight. Hold if SBP < 90',
+        holdParameters:{ weightGainMax:2 }}),
       enrichMed({name:'Carvedilol',dose:'6.25 mg',route:'PO',scheduledTime:'0800',indication:'CHF / AFib rate control',icd10:'I50.9',frequency:'BID',specialInstructions:'Take with food. Hold if HR < 55 or SBP < 90'}),
       enrichMed({name:'Carvedilol',dose:'6.25 mg',route:'PO',scheduledTime:'2000',indication:'CHF / AFib rate control',icd10:'I50.9',frequency:'BID',specialInstructions:'Take with food. Hold if HR < 55 or SBP < 90'}),
       enrichMed({name:'Lisinopril',dose:'5 mg',route:'PO',scheduledTime:'0800',indication:'CHF / HTN',icd10:'I50.9',frequency:'Daily',specialInstructions:'Hold if SBP < 90'}),
@@ -312,7 +539,8 @@ const PATIENT_POOL = [
     precautions:{swallow:false,fallRisk:true,isolation:null},
     vitals:{bp:'148/92',hr:'80',temp:'98.2°F',resp:'20',spo2:'93%',bs:'—',recordedAt:'06:30'},
     medications:[
-      enrichMed({name:'Furosemide',dose:'80 mg',route:'PO',scheduledTime:'0800',indication:'CHF – diuresis',icd10:'I50.9',frequency:'Daily',specialInstructions:'Monitor daily weight. Notify MD if gain > 2 lbs or SOB increases'}),
+      enrichMed({name:'Furosemide',dose:'80 mg',route:'PO',scheduledTime:'0800',indication:'CHF – diuresis',icd10:'I50.9',frequency:'Daily',specialInstructions:'Monitor daily weight. Notify MD if gain > 2 lbs or SOB increases',
+        holdParameters:{ weightGainMax:2 }}),
       enrichMed({name:'Metoprolol Succinate',dose:'50 mg',route:'PO',scheduledTime:'0800',indication:'CHF / HTN / CAD',icd10:'I50.9',frequency:'Daily',specialInstructions:'Hold if HR < 55 or SBP < 90'}),
       enrichMed({name:'Isosorbide Mononitrate',dose:'30 mg',route:'PO',scheduledTime:'0800',indication:'CAD – angina prevention',icd10:'I25.10',frequency:'Daily',specialInstructions:'Do not take if SBP < 90 mmHg. Do NOT crush'}),
       enrichMed({name:'Aspirin',dose:'81 mg',route:'PO',scheduledTime:'0800',indication:'CAD / cardioprotective',icd10:'I25.10',frequency:'Daily',specialInstructions:'Take with food'}),
@@ -362,8 +590,10 @@ const PATIENT_POOL = [
     precautions:{swallow:false,fallRisk:false,isolation:null},
     vitals:{bp:'110/68',hr:'92',temp:'99.0°F',resp:'24',spo2:'88%',bs:'—',recordedAt:'06:30'},
     medications:[
-      enrichMed({name:'Morphine SR',dose:'30 mg',route:'PO',scheduledTime:'0800',indication:'Chronic pain / dyspnea (comfort)',icd10:'G89.29',frequency:'BID',specialInstructions:'Do NOT crush – extended release. Do NOT hold for comfort care patient'}),
-      enrichMed({name:'Morphine SR',dose:'30 mg',route:'PO',scheduledTime:'2000',indication:'Chronic pain / dyspnea (comfort)',icd10:'G89.29',frequency:'BID',specialInstructions:'Do NOT crush – extended release. Do NOT hold for comfort care patient'}),
+      enrichMed({name:'Morphine SR',dose:'30 mg',route:'PO',scheduledTime:'0800',indication:'Chronic pain / dyspnea (comfort)',icd10:'G89.29',frequency:'BID',specialInstructions:'Do NOT crush – extended release. Do NOT hold for comfort care patient',
+        holdParameters:{ respMin:null, sedationMax:null, sbpMin:null, custom:['Comfort-care order – administer regardless of RR/sedation'] }}),
+      enrichMed({name:'Morphine SR',dose:'30 mg',route:'PO',scheduledTime:'2000',indication:'Chronic pain / dyspnea (comfort)',icd10:'G89.29',frequency:'BID',specialInstructions:'Do NOT crush – extended release. Do NOT hold for comfort care patient',
+        holdParameters:{ respMin:null, sedationMax:null, sbpMin:null, custom:['Comfort-care order – administer regardless of RR/sedation'] }}),
       enrichMed({name:'Pregabalin',dose:'75 mg',route:'PO',scheduledTime:'0800',indication:'Neuropathic pain',icd10:'G89.29',frequency:'BID',specialInstructions:null}),
       enrichMed({name:'Pregabalin',dose:'75 mg',route:'PO',scheduledTime:'2000',indication:'Neuropathic pain',icd10:'G89.29',frequency:'BID',specialInstructions:null}),
       enrichMed({name:'Tiotropium',dose:'18 mcg',route:'Inhaled',scheduledTime:'0800',indication:'COPD',icd10:'J44.1',frequency:'Daily',specialInstructions:'Rinse mouth after use'}),
@@ -374,7 +604,8 @@ const PATIENT_POOL = [
       enrichMed({name:'Megestrol',dose:'400 mg',route:'PO',scheduledTime:'0800',indication:'Appetite stimulant (malnutrition)',icd10:'E46',frequency:'Daily',specialInstructions:null}),
     ],
     prnMedications:[
-      enrichMed({name:'Morphine Concentrate',dose:'15 mg',route:'PO/SL',indication:'Breakthrough pain / dyspnea',icd10:'G89.29',maxFrequency:'q4h PRN – do NOT hold for comfort care',slidingScale:false}),
+      enrichMed({name:'Morphine Concentrate',dose:'15 mg',route:'PO/SL',indication:'Breakthrough pain / dyspnea',icd10:'G89.29',maxFrequency:'q4h PRN – do NOT hold for comfort care',slidingScale:false,
+        holdParameters:{ respMin:null, sedationMax:null, sbpMin:null, custom:['Comfort-care order – administer regardless of RR/sedation'] }}),
       enrichMed({name:'Lorazepam',dose:'1 mg',route:'PO',indication:'Anxiety / dyspnea',icd10:'F41.9',maxFrequency:'q6h PRN',slidingScale:false}),
       enrichMed({name:'Albuterol Nebulizer',dose:'2.5 mg',route:'Inhaled',indication:'Dyspnea / bronchospasm',icd10:'J44.1',maxFrequency:'q4h PRN',slidingScale:false}),
     ],
@@ -466,15 +697,20 @@ const PATIENT_POOL = [
     precautions:{swallow:true,fallRisk:false,isolation:null},
     vitals:{bp:'105/62',hr:'96',temp:'99.4°F',resp:'22',spo2:'94%',bs:'—',recordedAt:'06:30'},
     medications:[
-      enrichMed({name:'Morphine Concentrate',dose:'5 mg',route:'PO/SL',scheduledTime:'0800',indication:'Pain / dyspnea (comfort care)',icd10:'G89.29',frequency:'q4h scheduled',specialInstructions:'Use oral syringe. Place under tongue if not swallowing. DO NOT hold for comfort care patient'}),
-      enrichMed({name:'Morphine Concentrate',dose:'5 mg',route:'PO/SL',scheduledTime:'1200',indication:'Pain / dyspnea (comfort care)',icd10:'G89.29',frequency:'q4h scheduled',specialInstructions:'Use oral syringe. Place under tongue if not swallowing. DO NOT hold'}),
-      enrichMed({name:'Morphine Concentrate',dose:'5 mg',route:'PO/SL',scheduledTime:'1600',indication:'Pain / dyspnea (comfort care)',icd10:'G89.29',frequency:'q4h scheduled',specialInstructions:'Use oral syringe. DO NOT hold'}),
-      enrichMed({name:'Morphine Concentrate',dose:'5 mg',route:'PO/SL',scheduledTime:'2000',indication:'Pain / dyspnea (comfort care)',icd10:'G89.29',frequency:'q4h scheduled',specialInstructions:'Use oral syringe. DO NOT hold'}),
+      enrichMed({name:'Morphine Concentrate',dose:'5 mg',route:'PO/SL',scheduledTime:'0800',indication:'Pain / dyspnea (comfort care)',icd10:'G89.29',frequency:'q4h scheduled',specialInstructions:'Use oral syringe. Place under tongue if not swallowing. DO NOT hold for comfort care patient',
+        holdParameters:{ respMin:null, sedationMax:null, sbpMin:null, custom:['Comfort-care order – administer regardless of RR/sedation'] }}),
+      enrichMed({name:'Morphine Concentrate',dose:'5 mg',route:'PO/SL',scheduledTime:'1200',indication:'Pain / dyspnea (comfort care)',icd10:'G89.29',frequency:'q4h scheduled',specialInstructions:'Use oral syringe. Place under tongue if not swallowing. DO NOT hold',
+        holdParameters:{ respMin:null, sedationMax:null, sbpMin:null, custom:['Comfort-care order – administer regardless of RR/sedation'] }}),
+      enrichMed({name:'Morphine Concentrate',dose:'5 mg',route:'PO/SL',scheduledTime:'1600',indication:'Pain / dyspnea (comfort care)',icd10:'G89.29',frequency:'q4h scheduled',specialInstructions:'Use oral syringe. DO NOT hold',
+        holdParameters:{ respMin:null, sedationMax:null, sbpMin:null, custom:['Comfort-care order – administer regardless of RR/sedation'] }}),
+      enrichMed({name:'Morphine Concentrate',dose:'5 mg',route:'PO/SL',scheduledTime:'2000',indication:'Pain / dyspnea (comfort care)',icd10:'G89.29',frequency:'q4h scheduled',specialInstructions:'Use oral syringe. DO NOT hold',
+        holdParameters:{ respMin:null, sedationMax:null, sbpMin:null, custom:['Comfort-care order – administer regardless of RR/sedation'] }}),
       enrichMed({name:'Haloperidol',dose:'1 mg',route:'PO',scheduledTime:'0800',indication:'Terminal agitation / delirium',icd10:'F05',frequency:'BID',specialInstructions:'Behavioral documentation required'}),
       enrichMed({name:'Haloperidol',dose:'1 mg',route:'PO',scheduledTime:'2000',indication:'Terminal agitation / delirium',icd10:'F05',frequency:'BID',specialInstructions:'Behavioral documentation required'}),
     ],
     prnMedications:[
-      enrichMed({name:'Morphine Concentrate',dose:'2.5 mg',route:'PO/SL',indication:'Breakthrough pain or dyspnea',icd10:'G89.29',maxFrequency:'q1h PRN – do NOT hold for comfort care',slidingScale:false}),
+      enrichMed({name:'Morphine Concentrate',dose:'2.5 mg',route:'PO/SL',indication:'Breakthrough pain or dyspnea',icd10:'G89.29',maxFrequency:'q1h PRN – do NOT hold for comfort care',slidingScale:false,
+        holdParameters:{ respMin:null, sedationMax:null, sbpMin:null, custom:['Comfort-care order – administer regardless of RR/sedation'] }}),
       enrichMed({name:'Lorazepam',dose:'0.5 mg',route:'SL',indication:'Agitation / distress',icd10:'F05',maxFrequency:'q4h PRN',slidingScale:false}),
       enrichMed({name:'Glycopyrrolate',dose:'0.1 mg',route:'SQ',indication:'Excessive secretions (death rattle)',icd10:'R09.89',maxFrequency:'q4h PRN',slidingScale:false}),
     ],

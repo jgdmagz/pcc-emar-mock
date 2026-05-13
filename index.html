@@ -225,11 +225,24 @@
     </div>
     <div class="modal-body">
       <div class="vitals-interlock-info" id="vitals-interlock-info"></div>
+
+      <!-- Current vitals snapshot, cells turn red where they breach a parameter -->
+      <div class="vitals-snapshot-wrap" id="vitals-snapshot-wrap"></div>
+
+      <!-- All hold parameters on the order (breached ones highlighted) -->
+      <div class="vitals-param-section">
+        <div class="vitals-param-title">Hold Parameters on This Order</div>
+        <div id="vitals-param-list"></div>
+      </div>
+
+      <!-- Breach banner only shown when current vitals violate a parameter -->
+      <div class="vitals-breach-banner" id="vitals-breach-banner" hidden></div>
+
       <div class="field-group">
-        <label class="field-label" id="vitals-field-label">Enter Value</label>
+        <label class="field-label" id="vitals-field-label">Re-verify reading</label>
         <div class="vitals-input-row">
           <input type="number" id="vitals-interlock-value" class="field-input" inputmode="decimal"
-                 placeholder="e.g. 72" min="0" max="999">
+                 placeholder="e.g. 72" min="0" max="999" step="0.1">
           <span class="vitals-unit" id="vitals-unit"></span>
         </div>
         <div class="vitals-param-guidance" id="vitals-param-guidance"></div>
@@ -237,6 +250,7 @@
     </div>
     <div class="modal-footer">
       <button class="btn-cancel" id="vitals-cancel">Cancel</button>
+      <button class="btn-confirm btn-held" id="vitals-hold-param" hidden>Hold per Parameter</button>
       <button class="btn-confirm" id="vitals-proceed">Proceed to Document</button>
     </div>
   </div>
@@ -548,6 +562,7 @@
     <div class="modal-body">
       <div class="med-detail-grid" id="med-doc-detail-grid"></div>
       <div class="modal-instruction-banner" id="med-doc-instruction" hidden></div>
+      <div class="med-doc-params" id="med-doc-params" hidden></div>
       <div class="dispensed-supply-row" id="med-doc-dispensed"></div>
 
       <form id="med-doc-form" novalidate>
