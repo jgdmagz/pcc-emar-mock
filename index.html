@@ -1,0 +1,780 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#1a5c38">
+  <title>PCC EMAR – Sleepy Shore</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<!-- ═══════════════════════════════════════════════════
+     SCREEN: LOGIN
+═══════════════════════════════════════════════════ -->
+<div id="screen-login" class="screen active">
+  <div class="login-bg">
+    <div class="login-card">
+      <div class="login-logo-wrap">
+        <div class="login-logo-mark">P</div>
+        <div class="login-logo-text">
+          <span class="login-brand">PointClickCare</span>
+          <span class="login-product">EMAR</span>
+        </div>
+      </div>
+      <div class="login-facility">Sleepy Shore Nursing &amp; Rehab</div>
+      <form id="login-form" autocomplete="off" novalidate>
+        <div class="field-group">
+          <label class="field-label" for="username">Username</label>
+          <input type="text" id="username" class="field-input"
+                 placeholder="Enter your PCC username" autocomplete="username">
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="password">Password</label>
+          <input type="password" id="password" class="field-input"
+                 placeholder="••••••••" autocomplete="current-password">
+        </div>
+        <div id="login-error" class="login-error" hidden></div>
+        <button type="submit" class="btn-primary-full" id="btn-login">Sign In</button>
+      </form>
+      <p class="login-hint">Demo: any credentials accepted</p>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════
+     SCREEN: PATIENT CENSUS
+═══════════════════════════════════════════════════ -->
+<div id="screen-census" class="screen">
+
+  <!-- Top bar -->
+  <header class="top-bar">
+    <div class="top-bar-left">
+      <div class="pcc-wordmark">
+        <span class="pcc-p">P</span>
+        <span class="pcc-cc">ointClickCare</span>
+      </div>
+    </div>
+    <div class="top-bar-center">
+      <div class="facility-name">Sleepy Shore Nursing &amp; Rehab</div>
+      <div class="shift-info" id="census-shift-info"></div>
+    </div>
+    <div class="top-bar-right">
+      <button class="tbr-btn" id="btn-logout" title="Sign Out">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+          <polyline points="16 17 21 12 16 7"/>
+          <line x1="21" y1="12" x2="9" y2="12"/>
+        </svg>
+        Sign Out
+      </button>
+    </div>
+  </header>
+
+  <!-- Census toolbar -->
+  <div class="census-toolbar">
+    <div class="search-box">
+      <svg class="search-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+        <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+      </svg>
+      <input type="text" id="census-search" class="search-input"
+             placeholder="Search resident or room…" autocomplete="off">
+    </div>
+    <div class="sort-group">
+      <span class="sort-lbl">Sort by:</span>
+      <button class="sort-chip active" data-sort="room">Room</button>
+      <button class="sort-chip" data-sort="name">Name</button>
+      <button class="sort-chip" data-sort="alerts">Alerts</button>
+    </div>
+  </div>
+
+  <!-- Census summary bar -->
+  <div class="census-stat-bar" id="census-stat-bar"></div>
+
+  <!-- Patient grid -->
+  <main class="census-grid" id="census-grid">
+    <!-- Cards injected by JS -->
+  </main>
+</div>
+
+<!-- ═══════════════════════════════════════════════════
+     SCREEN: EMAR (per-resident)
+═══════════════════════════════════════════════════ -->
+<div id="screen-emar" class="screen">
+
+  <!-- ── EMAR Top Bar ── -->
+  <div class="emar-topbar" id="emar-topbar">
+    <button class="emar-back-btn" id="btn-back">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+        <polyline points="15 18 9 12 15 6"/>
+      </svg>
+      Census
+    </button>
+
+    <!-- MAR / TAR / WAR main tabs -->
+    <div class="main-tab-group" role="tablist">
+      <button class="main-tab active" data-main="mar" role="tab">MAR</button>
+      <button class="main-tab" data-main="tar" role="tab">TAR</button>
+      <button class="main-tab" data-main="war" role="tab">WAR</button>
+    </div>
+
+    <div class="emar-topbar-right">
+      <button class="emar-action-btn" id="btn-bcma" title="Barcode Scan">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="3" y="3" width="5" height="5"/><rect x="16" y="3" width="5" height="5"/>
+          <rect x="3" y="16" width="5" height="5"/>
+          <path d="M21 16h-3v3M18 21h3M3 10h3M10 3v3M10 10h2l2 2v3l-2 2h-2l-2-2V12l2-2zM17 10h4M21 14h-4v4"/>
+        </svg>
+      </button>
+      <button class="emar-action-btn" id="btn-lock" title="Lock Screen">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+          <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- ── Patient Header ── -->
+  <div class="pt-header" id="pt-header">
+
+    <!-- Nav arrows + identity -->
+    <div class="pt-header-row1">
+      <button class="pt-nav-btn" id="btn-prev-pt" title="Previous Resident">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"/></svg>
+      </button>
+
+      <div class="pt-identity">
+        <div class="pt-avatar" id="pt-avatar"></div>
+        <div class="pt-info">
+          <div class="pt-name-row">
+            <span class="pt-name" id="pt-name"></span>
+            <span class="pt-counter" id="pt-counter"></span>
+          </div>
+          <div class="pt-meta" id="pt-meta"></div>
+          <div class="pt-dx" id="pt-dx"></div>
+        </div>
+      </div>
+
+      <button class="pt-nav-btn" id="btn-next-pt" title="Next Resident">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg>
+      </button>
+    </div>
+
+    <!-- Status bar: Code / Diet / Allergies / Special Instructions -->
+    <div class="pt-status-bar" id="pt-status-bar"></div>
+
+    <!-- Vitals panel -->
+    <div class="pt-vitals-panel" id="pt-vitals-panel"></div>
+
+    <!-- Precaution banners -->
+    <div id="pt-precautions"></div>
+  </div>
+
+  <!-- ── MAR Filter Bar ── -->
+  <div class="filter-bar" id="filter-bar">
+    <button class="filter-chip active" data-filter="all">All</button>
+    <button class="filter-chip" data-filter="overdue">Overdue <span class="fc-badge" id="fc-overdue">0</span></button>
+    <button class="filter-chip" data-filter="now">Now <span class="fc-badge" id="fc-now">0</span></button>
+    <button class="filter-chip" data-filter="shift">Shift <span class="fc-badge" id="fc-shift">0</span></button>
+    <button class="filter-chip" data-filter="prn">PRN <span class="fc-badge" id="fc-prn">0</span></button>
+    <button class="filter-chip" data-filter="reminders">Reminders</button>
+  </div>
+
+  <!-- ── Med Display Controls ── -->
+  <div class="mar-controls" id="mar-controls">
+    <div class="mar-progress-wrap" id="mar-progress-wrap">
+      <!-- progress bar injected by JS -->
+    </div>
+    <div class="display-count-group">
+      <span class="dc-label">Display:</span>
+      <button class="dc-btn active" data-count="4">4</button>
+      <button class="dc-btn" data-count="6">6</button>
+      <button class="dc-btn" data-count="8">8</button>
+      <button class="dc-btn" data-count="10">10</button>
+    </div>
+  </div>
+
+  <!-- ── EMAR Content (MAR grid, TAR list, WAR list) ── -->
+  <main class="emar-content" id="emar-content">
+    <!-- Injected by JS -->
+  </main>
+
+  <!-- ── Next Page Button ── -->
+  <div class="mar-pagination" id="mar-pagination" hidden>
+    <button class="btn-next-page" id="btn-next-page">Next Page →</button>
+    <button class="btn-prev-page" id="btn-prev-page">← Prev Page</button>
+  </div>
+
+</div>
+
+<!-- ═══════════════════════════════════════════════════
+     MODAL: VITALS INTERLOCK
+═══════════════════════════════════════════════════ -->
+<div id="modal-vitals" class="modal-overlay" hidden role="dialog" aria-modal="true">
+  <div class="modal-sheet modal-sm">
+    <div class="modal-drag-bar"></div>
+    <div class="modal-hd">
+      <div class="modal-hd-left">
+        <div class="modal-badge badge-warn">PARAMETER CHECK</div>
+        <h2 class="modal-title" id="vitals-modal-title">Check Vital Sign</h2>
+      </div>
+      <button class="modal-x" id="vitals-modal-close">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="vitals-interlock-info" id="vitals-interlock-info"></div>
+      <div class="field-group">
+        <label class="field-label" id="vitals-field-label">Enter Value</label>
+        <div class="vitals-input-row">
+          <input type="number" id="vitals-interlock-value" class="field-input" inputmode="decimal"
+                 placeholder="e.g. 72" min="0" max="999">
+          <span class="vitals-unit" id="vitals-unit"></span>
+        </div>
+        <div class="vitals-param-guidance" id="vitals-param-guidance"></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-cancel" id="vitals-cancel">Cancel</button>
+      <button class="btn-confirm" id="vitals-proceed">Proceed to Document</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════
+     MODAL: N-REASON SELECTOR (quick "Not Given")
+═══════════════════════════════════════════════════ -->
+<div id="modal-n-reason" class="modal-overlay" hidden role="dialog" aria-modal="true">
+  <div class="modal-sheet modal-sm">
+    <div class="modal-drag-bar"></div>
+    <div class="modal-hd">
+      <div class="modal-hd-left">
+        <div class="modal-badge badge-held">NOT GIVEN</div>
+        <h2 class="modal-title" id="n-reason-med-name"></h2>
+      </div>
+      <button class="modal-x" id="n-reason-close">×</button>
+    </div>
+    <div class="modal-body">
+      <p class="modal-helper">Select the reason medication was not administered:</p>
+      <div class="reason-grid" id="n-reason-grid">
+        <button class="reason-chip" data-reason="Patient Refused">Patient Refused</button>
+        <button class="reason-chip" data-reason="NPO">NPO</button>
+        <button class="reason-chip" data-reason="Medication Unavailable">Med Unavailable</button>
+        <button class="reason-chip" data-reason="Patient Vomiting">Vomiting</button>
+        <button class="reason-chip" data-reason="Patient Sleeping">Sleeping</button>
+        <button class="reason-chip" data-reason="MD Order to Hold">MD Hold Order</button>
+        <button class="reason-chip" data-reason="Lab Value – Hold Per Parameters">Lab / Parameters</button>
+        <button class="reason-chip" data-reason="Other">Other (see note)</button>
+      </div>
+      <div class="field-group mt-sm">
+        <label class="field-label" for="n-reason-initials">Nurse Initials</label>
+        <input type="text" id="n-reason-initials" class="field-input initials-field"
+               maxlength="5" placeholder="RN" style="text-transform:uppercase">
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="n-reason-notes">Notes (optional)</label>
+        <textarea id="n-reason-notes" class="field-textarea" rows="2" placeholder="Additional notes…"></textarea>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-cancel" id="n-reason-cancel">Cancel</button>
+      <button class="btn-confirm btn-held" id="n-reason-save">Save – Not Given</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════
+     MODAL: CONTROLLED SUBSTANCE WITNESS
+═══════════════════════════════════════════════════ -->
+<div id="modal-cs-witness" class="modal-overlay" hidden role="dialog" aria-modal="true">
+  <div class="modal-sheet modal-sm">
+    <div class="modal-drag-bar"></div>
+    <div class="modal-hd">
+      <div class="modal-hd-left">
+        <div class="modal-badge badge-cs">CONTROLLED SUBSTANCE</div>
+        <h2 class="modal-title" id="cs-med-name"></h2>
+      </div>
+      <button class="modal-x" id="cs-witness-close">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="cs-info-box">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+          <line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
+        </svg>
+        <span>Schedule II–V controlled substance. Witness documentation required.</span>
+      </div>
+      <div class="cs-dispensed" id="cs-dispensed-info"></div>
+      <div class="form-row-2">
+        <div class="field-group">
+          <label class="field-label" for="cs-nurse-initials">Administering Nurse</label>
+          <input type="text" id="cs-nurse-initials" class="field-input initials-field"
+                 maxlength="5" placeholder="RN" style="text-transform:uppercase">
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="cs-witness-initials">Witness Nurse</label>
+          <input type="text" id="cs-witness-initials" class="field-input initials-field"
+                 maxlength="5" placeholder="RN" style="text-transform:uppercase">
+        </div>
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="cs-waste">Waste Amount (if applicable)</label>
+        <input type="text" id="cs-waste" class="field-input" placeholder="e.g. 0.5 mL wasted or N/A">
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="cs-notes">Notes</label>
+        <textarea id="cs-notes" class="field-textarea" rows="2" placeholder="Location, administration notes…"></textarea>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-cancel" id="cs-witness-cancel">Cancel</button>
+      <button class="btn-confirm" id="cs-witness-save">Confirm & Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════
+     MODAL: PRN DOCUMENTATION (Give PRN)
+═══════════════════════════════════════════════════ -->
+<div id="modal-prn-give" class="modal-overlay" hidden role="dialog" aria-modal="true">
+  <div class="modal-sheet">
+    <div class="modal-drag-bar"></div>
+    <div class="modal-hd">
+      <div class="modal-hd-left">
+        <div class="modal-badge badge-prn">PRN MEDICATION</div>
+        <h2 class="modal-title" id="prn-med-name"></h2>
+      </div>
+      <button class="modal-x" id="prn-give-close">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="med-detail-grid" id="prn-detail-grid"></div>
+      <div class="modal-instruction-banner" id="prn-instruction" hidden></div>
+
+      <!-- Sliding scale (insulin) -->
+      <div id="prn-sliding-scale-section" hidden>
+        <div class="scale-title">Insulin Sliding Scale</div>
+        <div class="field-group">
+          <label class="field-label" for="scale-glucose-input">Blood Glucose (mg/dL)</label>
+          <div class="vitals-input-row">
+            <input type="number" id="scale-glucose-input" class="field-input" inputmode="numeric"
+                   placeholder="Enter BG reading" min="0" max="800">
+            <button type="button" class="btn-calc" id="btn-calc-dose">Calculate</button>
+          </div>
+        </div>
+        <div class="scale-result-box" id="scale-result-box" hidden></div>
+        <div class="scale-table-wrap" id="scale-table-wrap"></div>
+      </div>
+
+      <div class="field-group">
+        <label class="field-label" for="prn-reason-select">Reason Given <span class="req">*</span></label>
+        <select id="prn-reason-select" class="field-select">
+          <option value="">Select reason…</option>
+          <option value="Pain">Pain</option>
+          <option value="Anxiety">Anxiety</option>
+          <option value="Agitation">Agitation</option>
+          <option value="Constipation">Constipation</option>
+          <option value="Insomnia / Sleep">Insomnia / Sleep</option>
+          <option value="Nausea">Nausea</option>
+          <option value="Dyspnea">Dyspnea / SOB</option>
+          <option value="Fever">Fever</option>
+          <option value="Breakthrough Secretions">Secretions</option>
+          <option value="Gout Flare">Gout Flare</option>
+          <option value="Other">Other (see note)</option>
+        </select>
+      </div>
+
+      <!-- Pain score (shown when reason=Pain) -->
+      <div id="prn-pain-section" hidden>
+        <div class="field-group">
+          <label class="field-label" for="prn-pain-score">Pain Score (0–10)</label>
+          <div class="pain-row">
+            <input type="range" id="prn-pain-score" class="pain-slider" min="0" max="10" value="5">
+            <span class="pain-val" id="prn-pain-val">5</span>
+          </div>
+          <div class="pain-labels"><span>0 No Pain</span><span>5 Moderate</span><span>10 Severe</span></div>
+        </div>
+      </div>
+
+      <div class="form-row-2">
+        <div class="field-group">
+          <label class="field-label" for="prn-time">Time Given</label>
+          <input type="time" id="prn-time" class="field-input">
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="prn-initials">Nurse Initials</label>
+          <input type="text" id="prn-initials" class="field-input initials-field"
+                 maxlength="5" placeholder="RN" style="text-transform:uppercase">
+        </div>
+      </div>
+
+      <div class="field-group">
+        <label class="field-label" for="prn-notes">Notes</label>
+        <textarea id="prn-notes" class="field-textarea" rows="2" placeholder="Response, site, assessment…"></textarea>
+      </div>
+
+      <div id="prn-give-error" class="form-error" hidden></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-cancel" id="prn-give-cancel">Cancel</button>
+      <button class="btn-confirm" id="prn-give-save">Document PRN Given</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════
+     MODAL: PRN FOLLOW-UP (Reassessment)
+═══════════════════════════════════════════════════ -->
+<div id="modal-prn-followup" class="modal-overlay" hidden role="dialog" aria-modal="true">
+  <div class="modal-sheet modal-sm">
+    <div class="modal-drag-bar"></div>
+    <div class="modal-hd">
+      <div class="modal-hd-left">
+        <div class="modal-badge badge-prn">PRN FOLLOW-UP</div>
+        <h2 class="modal-title" id="followup-med-name"></h2>
+      </div>
+      <button class="modal-x" id="followup-close">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="followup-given-info" id="followup-given-info"></div>
+      <div class="field-group">
+        <label class="field-label" for="followup-effectiveness">Effectiveness</label>
+        <select id="followup-effectiveness" class="field-select">
+          <option value="">Select…</option>
+          <option value="Effective – Relief achieved">Effective – Relief achieved</option>
+          <option value="Partially Effective">Partially Effective</option>
+          <option value="Not Effective">Not Effective</option>
+          <option value="Unable to Assess">Unable to Assess</option>
+        </select>
+      </div>
+      <div id="followup-pain-section" hidden>
+        <div class="field-group">
+          <label class="field-label" for="followup-pain-score">Current Pain Score (0–10)</label>
+          <div class="pain-row">
+            <input type="range" id="followup-pain-score" class="pain-slider" min="0" max="10" value="3">
+            <span class="pain-val" id="followup-pain-val">3</span>
+          </div>
+        </div>
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="followup-initials">Nurse Initials</label>
+        <input type="text" id="followup-initials" class="field-input initials-field"
+               maxlength="5" placeholder="RN" style="text-transform:uppercase">
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="followup-notes">Notes</label>
+        <textarea id="followup-notes" class="field-textarea" rows="2" placeholder="Assessment findings…"></textarea>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-cancel" id="followup-cancel">Skip</button>
+      <button class="btn-confirm" id="followup-save">Save Follow-Up</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════
+     MODAL: BEHAVIORAL MONITORING
+═══════════════════════════════════════════════════ -->
+<div id="modal-behavioral" class="modal-overlay" hidden role="dialog" aria-modal="true">
+  <div class="modal-sheet modal-sm">
+    <div class="modal-drag-bar"></div>
+    <div class="modal-hd">
+      <div class="modal-hd-left">
+        <div class="modal-badge badge-psych">BEHAVIORAL MONITORING</div>
+        <h2 class="modal-title" id="behavioral-med-name"></h2>
+      </div>
+      <button class="modal-x" id="behavioral-close">×</button>
+    </div>
+    <div class="modal-body">
+      <p class="modal-helper">Psychotropic medication — behavioral assessment required prior to administration.</p>
+      <div class="field-group">
+        <label class="field-label" for="beh-target-behavior">Target Behavior</label>
+        <select id="beh-target-behavior" class="field-select">
+          <option value="">Select behavior being treated…</option>
+          <option value="Agitation">Agitation</option>
+          <option value="Anxiety">Anxiety</option>
+          <option value="Delusions / Hallucinations">Delusions / Hallucinations</option>
+          <option value="Depressed mood">Depressed mood</option>
+          <option value="Insomnia">Insomnia</option>
+          <option value="Mood instability">Mood instability</option>
+          <option value="Physical aggression">Physical aggression</option>
+          <option value="Verbal aggression">Verbal aggression</option>
+          <option value="Wandering">Wandering</option>
+        </select>
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="beh-current-status">Current Behavioral Status</label>
+        <select id="beh-current-status" class="field-select">
+          <option value="">Select current status…</option>
+          <option value="Calm – Behavior present, medication indicated">Calm – Behavior present, medication indicated</option>
+          <option value="Agitated – Medication needed">Agitated – Medication needed</option>
+          <option value="Baseline – Maintenance dose">Baseline – Maintenance dose</option>
+          <option value="Improved – Continuing as ordered">Improved – Continuing as ordered</option>
+          <option value="Escalating – Notified MD">Escalating – Notified MD</option>
+        </select>
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="beh-notes">Behavioral Observation Notes</label>
+        <textarea id="beh-notes" class="field-textarea" rows="3"
+                  placeholder="Describe current behavior, triggers observed, interventions attempted…"></textarea>
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="beh-initials">Nurse Initials</label>
+        <input type="text" id="beh-initials" class="field-input initials-field"
+               maxlength="5" placeholder="RN" style="text-transform:uppercase">
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-cancel" id="behavioral-cancel">Cancel</button>
+      <button class="btn-confirm" id="behavioral-proceed">Proceed to Administer</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════
+     MODAL: FULL MED DOCUMENTATION (scheduled meds)
+═══════════════════════════════════════════════════ -->
+<div id="modal-med-doc" class="modal-overlay" hidden role="dialog" aria-modal="true">
+  <div class="modal-sheet">
+    <div class="modal-drag-bar"></div>
+    <div class="modal-hd">
+      <div class="modal-hd-left">
+        <div class="modal-badge" id="med-doc-badge">SCHEDULED MED</div>
+        <h2 class="modal-title" id="med-doc-title"></h2>
+      </div>
+      <button class="modal-x" id="med-doc-close">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="med-detail-grid" id="med-doc-detail-grid"></div>
+      <div class="modal-instruction-banner" id="med-doc-instruction" hidden></div>
+      <div class="dispensed-supply-row" id="med-doc-dispensed"></div>
+
+      <form id="med-doc-form" novalidate>
+        <div class="field-group">
+          <label class="field-label" for="doc-result">Result <span class="req">*</span></label>
+          <select id="doc-result" class="field-select" required>
+            <option value="">Select result…</option>
+            <option value="Given">Given</option>
+            <option value="Held">Held</option>
+            <option value="Refused">Refused</option>
+            <option value="N/A">N/A</option>
+            <option value="See Note">See Note</option>
+          </select>
+        </div>
+
+        <div class="field-group" id="field-hold-reason" hidden>
+          <label class="field-label" for="doc-hold-reason">Reason Not Given</label>
+          <select id="doc-hold-reason" class="field-select">
+            <option value="">Select reason…</option>
+            <option value="Patient Refused">Patient Refused</option>
+            <option value="NPO">NPO</option>
+            <option value="Medication Unavailable">Medication Unavailable</option>
+            <option value="Patient Vomiting">Patient Vomiting</option>
+            <option value="Patient Sleeping">Patient Sleeping</option>
+            <option value="MD Order to Hold">MD Order to Hold</option>
+            <option value="Lab Value – Hold Per Parameters">Lab Value – Parameters</option>
+            <option value="Other">Other (see note)</option>
+          </select>
+        </div>
+
+        <div class="form-row-2">
+          <div class="field-group">
+            <label class="field-label" for="doc-time-given">Time Given</label>
+            <input type="time" id="doc-time-given" class="field-input">
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="doc-nurse-initials">Nurse Initials</label>
+            <input type="text" id="doc-nurse-initials" class="field-input initials-field"
+                   maxlength="5" placeholder="RN" style="text-transform:uppercase">
+          </div>
+        </div>
+
+        <div class="field-group">
+          <label class="field-label" for="doc-med-notes">Notes</label>
+          <textarea id="doc-med-notes" class="field-textarea" rows="2" placeholder="Clinical notes, site, observations…"></textarea>
+        </div>
+
+        <div id="med-doc-error" class="form-error" hidden></div>
+      </form>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-cancel" id="med-doc-cancel">Cancel</button>
+      <button class="btn-confirm" id="med-doc-save">Save Documentation</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════
+     MODAL: TREATMENT DOCUMENTATION
+═══════════════════════════════════════════════════ -->
+<div id="modal-tar-doc" class="modal-overlay" hidden role="dialog" aria-modal="true">
+  <div class="modal-sheet">
+    <div class="modal-drag-bar"></div>
+    <div class="modal-hd">
+      <div class="modal-hd-left">
+        <div class="modal-badge badge-tar">TREATMENT</div>
+        <h2 class="modal-title" id="tar-doc-title"></h2>
+      </div>
+      <button class="modal-x" id="tar-doc-close">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="tx-instructions-box" id="tar-instructions-box"></div>
+
+      <form id="tar-doc-form" novalidate>
+        <div class="field-group">
+          <label class="field-label" for="tar-doc-result">Status <span class="req">*</span></label>
+          <select id="tar-doc-result" class="field-select" required>
+            <option value="">Select status…</option>
+            <option value="Done">Done / Completed</option>
+            <option value="Not Done">Not Done</option>
+            <option value="Refused">Patient Refused</option>
+            <option value="See Note">See Note</option>
+          </select>
+        </div>
+
+        <div class="form-row-2">
+          <div class="field-group">
+            <label class="field-label" for="tar-time">Time Completed</label>
+            <input type="time" id="tar-time" class="field-input">
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="tar-initials">Nurse Initials</label>
+            <input type="text" id="tar-initials" class="field-input initials-field"
+                   maxlength="5" placeholder="RN" style="text-transform:uppercase">
+          </div>
+        </div>
+
+        <div class="field-group">
+          <label class="field-label" for="tar-notes">Notes / Findings</label>
+          <textarea id="tar-notes" class="field-textarea" rows="3"
+                    placeholder="Observations, wound assessment, patient response…"></textarea>
+        </div>
+
+        <div id="tar-form-error" class="form-error" hidden></div>
+      </form>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-cancel" id="tar-doc-cancel">Cancel</button>
+      <button class="btn-confirm" id="tar-doc-save">Save Documentation</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════
+     MODAL: BCMA BARCODE SCAN
+═══════════════════════════════════════════════════ -->
+<div id="modal-bcma" class="modal-overlay" hidden role="dialog" aria-modal="true">
+  <div class="modal-sheet modal-sm">
+    <div class="modal-drag-bar"></div>
+    <div class="modal-hd">
+      <div class="modal-hd-left">
+        <div class="modal-badge">BCMA VERIFICATION</div>
+        <h2 class="modal-title">Barcode Medication Verification</h2>
+      </div>
+      <button class="modal-x" id="bcma-close">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="bcma-scan-area" id="bcma-scan-area">
+        <div class="bcma-icon">
+          <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+            <rect x="3" y="3" width="5" height="5"/><rect x="16" y="3" width="5" height="5"/>
+            <rect x="3" y="16" width="5" height="5"/>
+            <path d="M21 16h-3v3M18 21h3M14 3v3M10 3v3M7 14h3v3H7zM14 10h3v3h-3z"/>
+          </svg>
+        </div>
+        <div class="bcma-scan-label">Point camera at medication barcode</div>
+        <div class="bcma-scan-sublabel">or enter barcode manually below</div>
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="bcma-barcode-input">Barcode / NDC Number</label>
+        <input type="text" id="bcma-barcode-input" class="field-input" inputmode="numeric"
+               placeholder="Scan or type barcode…" autocomplete="off">
+      </div>
+      <div class="bcma-result" id="bcma-result" hidden></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-cancel" id="bcma-cancel">Cancel</button>
+      <button class="btn-confirm" id="bcma-verify">Verify</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════
+     MODAL: DRUG ALLERGY INTERCEPTION
+═══════════════════════════════════════════════════ -->
+<div id="modal-allergy-alert" class="modal-overlay" hidden role="dialog" aria-modal="true">
+  <div class="modal-sheet modal-sm">
+    <div class="modal-drag-bar"></div>
+    <div class="modal-hd">
+      <div class="modal-hd-left">
+        <div class="modal-badge badge-danger">⚠ ALLERGY ALERT</div>
+        <h2 class="modal-title">Drug – Allergy Interaction</h2>
+      </div>
+    </div>
+    <div class="modal-body">
+      <div class="allergy-alert-box" id="allergy-alert-content"></div>
+      <p class="allergy-warning-text">This medication conflicts with a documented allergy. Administration requires physician override.</p>
+      <div class="field-group">
+        <label class="field-label" for="allergy-override-reason">Override Reason (required)</label>
+        <textarea id="allergy-override-reason" class="field-textarea" rows="2"
+                  placeholder="MD verbal order at [time]… benefit outweighs risk because…"></textarea>
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="allergy-override-initials">Nurse Initials</label>
+        <input type="text" id="allergy-override-initials" class="field-input initials-field"
+               maxlength="5" placeholder="RN" style="text-transform:uppercase">
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-cancel btn-danger-outline" id="allergy-stop">STOP – Do Not Give</button>
+      <button class="btn-confirm btn-danger" id="allergy-override">Override – Continue</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════
+     MODAL: HIGH ALERT CONFIRMATION
+═══════════════════════════════════════════════════ -->
+<div id="modal-high-alert" class="modal-overlay" hidden role="dialog" aria-modal="true">
+  <div class="modal-sheet modal-sm">
+    <div class="modal-drag-bar"></div>
+    <div class="modal-hd">
+      <div class="modal-hd-left">
+        <div class="modal-badge badge-danger">HIGH-ALERT MEDICATION</div>
+        <h2 class="modal-title" id="high-alert-med-name"></h2>
+      </div>
+      <button class="modal-x" id="high-alert-close">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="high-alert-info" id="high-alert-info"></div>
+      <p class="modal-helper">This is a high-alert medication with an increased risk of patient harm. Perform an independent double-check before proceeding.</p>
+      <div class="checklist-group">
+        <label class="checklist-item">
+          <input type="checkbox" id="ha-check1">
+          <span>Correct medication confirmed (5 Rights verified)</span>
+        </label>
+        <label class="checklist-item">
+          <input type="checkbox" id="ha-check2">
+          <span>Required vital signs/parameters checked</span>
+        </label>
+        <label class="checklist-item">
+          <input type="checkbox" id="ha-check3">
+          <span>Patient allergies reviewed – no conflicts</span>
+        </label>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-cancel" id="high-alert-cancel">Cancel</button>
+      <button class="btn-confirm" id="high-alert-proceed">Confirm &amp; Proceed</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast notification -->
+<div id="toast" class="toast" hidden></div>
+
+<script src="js/database.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
