@@ -4,7 +4,7 @@ A mobile-first, fully-offline mock of the **PointClickCare Electronic Medication
 
 ## 🔗 Live Demo
 
-**[Open the live app →](#)** *(GitHub Pages URL appears here after setup)*
+**[Open the live app → https://jgdmagz.github.io/pcc-emar-mock/](https://jgdmagz.github.io/pcc-emar-mock/)**
 
 > Login with **any** username and password — credentials are not validated.
 
