@@ -860,6 +860,135 @@ input, select, textarea { font-family: inherit; font-size: inherit; }
   color: #7f1d1d;
 }
 
+/* ── DOCS TAB (Labs / Imaging / Notes) ───────────────────────────────────── */
+.docs-section-header {
+  display: flex; align-items: center; gap: 6px;
+  padding: 10px 12px 6px;
+  font-size: 11px; font-weight: 700; color: var(--text-muted);
+  text-transform: uppercase; letter-spacing: .06em;
+  background: var(--bg-page);
+}
+.docs-section-count {
+  display: inline-block; background: var(--bg-white); border: 1px solid var(--border);
+  border-radius: 999px; padding: 0 6px; font-size: 10px; color: var(--text-secondary);
+}
+.docs-list { background: var(--bg-white); }
+.doc-card {
+  border-bottom: 1px solid var(--border);
+  padding: 10px 12px;
+}
+.doc-card:active { background: var(--bg-page); }
+.doc-card-row { display: flex; align-items: center; gap: 10px; }
+.doc-card-icon {
+  width: 36px; height: 36px; border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 18px; flex-shrink: 0;
+}
+.doc-icon-lab  { background: #eff6ff; }
+.doc-icon-img  { background: #ede9fe; }
+.doc-icon-note { background: #ecfdf5; }
+
+.doc-card-info { flex: 1; min-width: 0; }
+.doc-card-title { font-size: 13px; font-weight: 700; color: var(--text-primary); line-height: 1.25; }
+.doc-card-sub   { font-size: 11px; color: var(--text-secondary); margin-top: 2px; }
+.doc-card-sub2  { font-size: 11px; color: var(--text-muted); margin-top: 1px; }
+.doc-card-tail  { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.doc-chevron    { font-size: 22px; color: var(--text-muted); line-height: 1; }
+
+.doc-abn-pill {
+  font-size: 10px; font-weight: 700;
+  background: var(--status-late-bg); color: var(--status-late);
+  border: 1px solid #fca5a5;
+  padding: 2px 7px; border-radius: 999px;
+}
+.doc-ok-pill {
+  font-size: 10px; font-weight: 700;
+  background: var(--status-given-bg); color: var(--status-given);
+  padding: 2px 7px; border-radius: 999px;
+}
+
+/* Doc viewer modals (Lab/Imaging/Note) */
+.modal-sheet.modal-lg { max-width: 720px; max-height: 94dvh; }
+.badge-lab  { background: #eff6ff; color: var(--status-due); }
+.badge-img  { background: #ede9fe; color: #6d28d9; }
+.badge-note { background: #ecfdf5; color: var(--status-given); }
+
+.doc-meta-row {
+  background: var(--bg-page); border-radius: var(--radius-sm);
+  padding: 8px 10px; margin-bottom: 12px;
+}
+.lab-meta-grid {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 4px 14px;
+  font-size: 11px;
+}
+.lab-meta-grid > div { display: flex; flex-direction: column; }
+.lm-lbl { font-size: 10px; color: var(--text-muted); text-transform: uppercase; letter-spacing: .04em; }
+.lm-val { font-size: 12px; font-weight: 600; color: var(--text-primary); }
+
+/* Lab component grid */
+.lab-comp-grid {
+  border: 1px solid var(--border); border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+.lc-row {
+  display: grid; grid-template-columns: 1.4fr 1fr 1fr 36px;
+  gap: 6px; padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px; align-items: center;
+}
+.lc-row:last-child { border-bottom: none; }
+.lc-row.lc-header {
+  background: var(--bg-page);
+  font-size: 10px; font-weight: 700;
+  color: var(--text-muted); text-transform: uppercase; letter-spacing: .04em;
+}
+.lc-row.lc-abnormal { background: #fff7ed; }
+.lc-row.lc-critical { background: #fee2e2; font-weight: 700; }
+.lc-name { font-weight: 600; color: var(--text-primary); }
+.lc-val  { font-weight: 700; color: var(--text-primary); }
+.lc-ref  { color: var(--text-secondary); }
+.lc-unit { font-size: 10px; color: var(--text-muted); font-weight: 500; }
+.lc-flag { text-align: right; }
+
+.lab-flag {
+  display: inline-block; font-size: 10px; font-weight: 700;
+  padding: 1px 6px; border-radius: 4px;
+}
+.lab-flag-h  { background: #fee2e2; color: var(--status-late); }
+.lab-flag-l  { background: #dbeafe; color: var(--status-due); }
+.lab-flag-cr { background: var(--status-late); color: #fff; }
+
+.doc-interp {
+  background: #fef3c7; border-left: 3px solid #f59e0b;
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  padding: 10px 12px; margin-top: 12px;
+  font-size: 12px; color: #78350f; line-height: 1.5;
+}
+
+/* Imaging / Note report bodies */
+.report-section-title {
+  font-size: 11px; font-weight: 700; color: var(--text-secondary);
+  text-transform: uppercase; letter-spacing: .04em;
+  margin: 10px 0 4px;
+}
+.report-body {
+  font-size: 13px; color: var(--text-primary); line-height: 1.55;
+  background: var(--bg-page); border-radius: var(--radius-sm);
+  padding: 10px 12px;
+}
+.report-impression { font-weight: 600; }
+
+/* Lab-source / stale tag on vitals snapshot */
+.snap-tag {
+  display: inline-block; margin-top: 3px;
+  font-size: 9px; font-weight: 700; letter-spacing: .04em;
+  padding: 1px 5px; border-radius: 3px;
+  background: #eff6ff; color: var(--status-due);
+}
+.snap-tag-stale {
+  background: var(--status-held-bg); color: var(--status-held);
+}
+
 /* N-reason grid */
 .reason-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 12px; }
 .reason-chip {

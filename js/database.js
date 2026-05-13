@@ -825,6 +825,559 @@ const PATIENT_POOL = [
   },
 ];
 
+// ─── LABS / IMAGING / NOTES ──────────────────────────────────────────────────
+// Each lab panel has typed components. The `paramKey` on a component links it
+// into the hold-parameter engine: e.g. component with paramKey:'inr' will be
+// pulled by getLatestLabValue() to evaluate Warfarin's inrMax rule.
+//
+// flag: null | 'L' | 'H' | 'CR' (critical, panic value)
+// "Today" inside the demo is 2026-05-12. Recent panels are 2026-05-09 → 11.
+
+// Compact builder helpers — keep the panel definitions readable.
+function _c(name, value, unit, refLow, refHigh, opt) {
+  return { name, value, unit, refLow, refHigh,
+    flag: opt && opt.flag !== undefined ? opt.flag : (
+      refLow != null && value < refLow ? 'L' :
+      refHigh != null && value > refHigh ? 'H' : null),
+    paramKey: opt && opt.paramKey || null,
+    critical: !!(opt && opt.critical),
+  };
+}
+
+const LABS_DB = {
+  // ── p101 Margaret Chen – HTN, DM2, Osteoporosis ──────────────────────────
+  p101: [
+    { id:'l101a', type:'CMP', panelName:'Comprehensive Metabolic Panel', collectedAt:'2026-05-10 06:15', resultedAt:'2026-05-10 08:40', status:'Final', orderingMD:'Dr. K. Nguyen MD',
+      components:[
+        _c('Sodium',       139,  'mEq/L', 135, 145, { paramKey:'na' }),
+        _c('Potassium',    4.1,  'mEq/L', 3.5, 5.0, { paramKey:'k' }),
+        _c('Chloride',     102,  'mEq/L', 98, 107),
+        _c('CO₂',          26,   'mEq/L', 22, 29),
+        _c('BUN',          18,   'mg/dL', 7, 20),
+        _c('Creatinine',   0.9,  'mg/dL', 0.6, 1.1, { paramKey:'cr' }),
+        _c('eGFR',         68,   'mL/min/1.73m²', 60, 120, { paramKey:'egfr' }),
+        _c('Glucose',      148,  'mg/dL', 70, 99, { paramKey:'glucose' }),
+        _c('Calcium',      9.4,  'mg/dL', 8.5, 10.5, { paramKey:'ca' }),
+        _c('Total Protein',7.0,  'g/dL', 6.0, 8.3),
+        _c('Albumin',      3.9,  'g/dL', 3.5, 5.0),
+        _c('AST',          22,   'U/L', 10, 40),
+        _c('ALT',          24,   'U/L', 7, 56),
+        _c('Alk Phos',     88,   'U/L', 44, 147),
+        _c('Total Bili',   0.6,  'mg/dL', 0.1, 1.2),
+      ],
+      interpretation:'Mild fasting hyperglycemia. Renal function preserved.',
+    },
+    { id:'l101b', type:'HBA1C', panelName:'Hemoglobin A1c', collectedAt:'2026-05-09 06:20', resultedAt:'2026-05-09 11:15', status:'Final', orderingMD:'Dr. K. Nguyen MD',
+      components:[ _c('HbA1c', 7.1, '%', 4.0, 5.6, { paramKey:'a1c' }) ],
+      interpretation:'Above goal (<7%). Reinforce dietary education; continue Metformin.' },
+    { id:'l101c', type:'LIPID', panelName:'Lipid Panel', collectedAt:'2026-05-09 06:20', resultedAt:'2026-05-09 11:30', status:'Final', orderingMD:'Dr. K. Nguyen MD',
+      components:[
+        _c('Total Cholesterol', 184, 'mg/dL', 0, 200),
+        _c('LDL',                98, 'mg/dL', 0, 100),
+        _c('HDL',                52, 'mg/dL', 40, 100),
+        _c('Triglycerides',     142, 'mg/dL', 0, 150),
+      ],
+      interpretation:'LDL at goal on Atorvastatin 20 mg.' },
+  ],
+
+  // ── p102 Roberto Gutierrez – CHF, AFib, CKD3 ─────────────────────────────
+  p102: [
+    { id:'l102a', type:'CBC', panelName:'Complete Blood Count w/ Differential', collectedAt:'2026-05-11 06:10', resultedAt:'2026-05-11 08:25', status:'Final', orderingMD:'Dr. R. Martinez MD',
+      components:[
+        _c('WBC',         7.8, 'K/µL', 4.5, 11.0),
+        _c('RBC',         3.9, 'M/µL', 4.2, 5.9, { paramKey:'rbc' }),
+        _c('Hemoglobin',  11.2,'g/dL', 13.5, 17.5, { paramKey:'hgb' }),
+        _c('Hematocrit',  34.0,'%',    41, 53,    { paramKey:'hct' }),
+        _c('MCV',         88,  'fL',   80, 100),
+        _c('Platelets',   215, 'K/µL', 150, 400,  { paramKey:'plt' }),
+        _c('RDW',         14.2,'%',    11.5, 14.5),
+        _c('Neutrophils', 4.8, 'K/µL', 2.0, 7.0),
+        _c('Lymphocytes', 2.1, 'K/µL', 1.0, 4.8),
+      ],
+      interpretation:'Normocytic anemia consistent with CKD/anemia of chronic disease.' },
+    { id:'l102b', type:'CMP', panelName:'Comprehensive Metabolic Panel', collectedAt:'2026-05-11 06:10', resultedAt:'2026-05-11 08:35', status:'Final', orderingMD:'Dr. R. Martinez MD',
+      components:[
+        _c('Sodium',     134, 'mEq/L', 135, 145, { paramKey:'na' }),
+        _c('Potassium',  4.4, 'mEq/L', 3.5, 5.0, { paramKey:'k' }),
+        _c('Chloride',   101, 'mEq/L', 98, 107),
+        _c('CO₂',        24,  'mEq/L', 22, 29),
+        _c('BUN',        42,  'mg/dL', 7, 20),
+        _c('Creatinine', 1.8, 'mg/dL', 0.7, 1.3, { paramKey:'cr' }),
+        _c('eGFR',       38,  'mL/min/1.73m²', 60, 120, { paramKey:'egfr' }),
+        _c('Glucose',    102, 'mg/dL', 70, 99,   { paramKey:'glucose' }),
+        _c('Calcium',    8.9, 'mg/dL', 8.5, 10.5,{ paramKey:'ca' }),
+        _c('Magnesium',  2.0, 'mg/dL', 1.7, 2.2, { paramKey:'mg' }),
+      ],
+      interpretation:'CKD Stage 3b. Mild hyponatremia – likely dilutional from CHF. Continue fluid restriction.' },
+    { id:'l102c', type:'COAG', panelName:'PT / INR', collectedAt:'2026-05-11 06:10', resultedAt:'2026-05-11 08:50', status:'Final', orderingMD:'Dr. R. Martinez MD',
+      components:[
+        _c('PT',  19.2, 'sec', 11, 13.5),
+        _c('INR', 2.4,  '',    2.0, 3.0, { paramKey:'inr' }),
+      ],
+      interpretation:'INR therapeutic for AFib (goal 2.0–3.0). No dose change.' },
+    { id:'l102d', type:'BNP', panelName:'B-Type Natriuretic Peptide', collectedAt:'2026-05-11 06:10', resultedAt:'2026-05-11 09:05', status:'Final', orderingMD:'Dr. R. Martinez MD',
+      components:[ _c('BNP', 612, 'pg/mL', 0, 100, { paramKey:'bnp' }) ],
+      interpretation:'Elevated – consistent with decompensated CHF. Continue diuresis and recheck after 5 lb loss.' },
+  ],
+
+  // ── p103 Dorothy Williams – Dementia, Comfort Care ───────────────────────
+  p103: [
+    { id:'l103a', type:'BMP', panelName:'Basic Metabolic Panel', collectedAt:'2026-05-09 06:00', resultedAt:'2026-05-09 09:15', status:'Final', orderingMD:'Dr. A. Johnson MD',
+      components:[
+        _c('Sodium',     141, 'mEq/L', 135, 145, { paramKey:'na' }),
+        _c('Potassium',  4.0, 'mEq/L', 3.5, 5.0, { paramKey:'k' }),
+        _c('BUN',        16,  'mg/dL', 7, 20),
+        _c('Creatinine', 1.0, 'mg/dL', 0.6, 1.1, { paramKey:'cr' }),
+        _c('eGFR',       62,  'mL/min/1.73m²', 60, 120, { paramKey:'egfr' }),
+        _c('Glucose',    96,  'mg/dL', 70, 99,   { paramKey:'glucose' }),
+        _c('Calcium',    9.2, 'mg/dL', 8.5, 10.5,{ paramKey:'ca' }),
+      ],
+      interpretation:'Stable. Per comfort-care plan, no further routine bloodwork unless symptom-directed.' },
+  ],
+
+  // ── p104 Harold Kowalski – COPD, Parkinson's ─────────────────────────────
+  p104: [
+    { id:'l104a', type:'CBC', panelName:'Complete Blood Count', collectedAt:'2026-05-10 06:20', resultedAt:'2026-05-10 08:55', status:'Final', orderingMD:'Dr. P. Kowal MD',
+      components:[
+        _c('WBC',         9.4, 'K/µL', 4.5, 11.0),
+        _c('Hemoglobin',  15.8,'g/dL', 13.5, 17.5, { paramKey:'hgb' }),
+        _c('Hematocrit',  47.2,'%',    41, 53,     { paramKey:'hct' }),
+        _c('Platelets',   244, 'K/µL', 150, 400,   { paramKey:'plt' }),
+      ],
+      interpretation:'Hgb at upper-normal – chronic hypoxic polycythemia from COPD. Continue O₂.' },
+    { id:'l104b', type:'ABG', panelName:'Arterial Blood Gas (room air)', collectedAt:'2026-05-10 14:30', resultedAt:'2026-05-10 14:48', status:'Final', orderingMD:'Dr. P. Kowal MD',
+      components:[
+        _c('pH',    7.36, '',     7.35, 7.45),
+        _c('pCO₂',  52,   'mmHg', 35, 45),
+        _c('pO₂',   62,   'mmHg', 80, 100),
+        _c('HCO₃⁻', 28,   'mEq/L',22, 26),
+        _c('SaO₂',  91,   '%',    95, 100, { paramKey:'spo2' }),
+      ],
+      interpretation:'Compensated respiratory acidosis with hypoxemia. Consistent with COPD baseline.' },
+  ],
+
+  // ── p105 Priya Patel – CVA, Dysphagia, DM2 ───────────────────────────────
+  p105: [
+    { id:'l105a', type:'CMP', panelName:'Comprehensive Metabolic Panel', collectedAt:'2026-05-10 06:25', resultedAt:'2026-05-10 09:00', status:'Final', orderingMD:'Dr. S. Patel MD',
+      components:[
+        _c('Sodium',     136, 'mEq/L', 135, 145, { paramKey:'na' }),
+        _c('Potassium',  4.0, 'mEq/L', 3.5, 5.0, { paramKey:'k' }),
+        _c('BUN',        14,  'mg/dL', 7, 20),
+        _c('Creatinine', 0.8, 'mg/dL', 0.6, 1.1, { paramKey:'cr' }),
+        _c('eGFR',       82,  'mL/min/1.73m²', 60, 120, { paramKey:'egfr' }),
+        _c('Glucose',    176, 'mg/dL', 70, 99,   { paramKey:'glucose' }),
+      ],
+      interpretation:'Elevated glucose – correlate with sliding-scale insulin coverage.' },
+    { id:'l105b', type:'HBA1C', panelName:'Hemoglobin A1c', collectedAt:'2026-05-09 06:30', resultedAt:'2026-05-09 12:05', status:'Final', orderingMD:'Dr. S. Patel MD',
+      components:[ _c('HbA1c', 8.2, '%', 4.0, 5.6, { paramKey:'a1c' }) ],
+      interpretation:'Suboptimal control. Consider basal-insulin titration after stroke recovery.' },
+    { id:'l105c', type:'LIPID', panelName:'Lipid Panel', collectedAt:'2026-05-09 06:30', resultedAt:'2026-05-09 12:20', status:'Final', orderingMD:'Dr. S. Patel MD',
+      components:[
+        _c('Total Cholesterol', 208, 'mg/dL', 0, 200),
+        _c('LDL',                118,'mg/dL', 0, 100),
+        _c('HDL',                42, 'mg/dL', 40, 100),
+        _c('Triglycerides',     162, 'mg/dL', 0, 150),
+      ],
+      interpretation:'LDL above secondary-prevention goal (<70). Atorvastatin 40 mg already prescribed.' },
+  ],
+
+  // ── p106 James O'Brien – CKD4, Gout, Anemia of CKD ──────────────────────
+  p106: [
+    { id:'l106a', type:'CBC', panelName:'Complete Blood Count', collectedAt:'2026-05-10 06:00', resultedAt:'2026-05-10 08:30', status:'Final', orderingMD:'Dr. C. Murphy MD',
+      components:[
+        _c('WBC',         6.2, 'K/µL', 4.5, 11.0),
+        _c('Hemoglobin',  9.4, 'g/dL', 13.5, 17.5, { paramKey:'hgb' }),
+        _c('Hematocrit',  28.6,'%',    41, 53,     { paramKey:'hct' }),
+        _c('MCV',         84,  'fL',   80, 100),
+        _c('Platelets',   192, 'K/µL', 150, 400,   { paramKey:'plt' }),
+        _c('RDW',         16.8,'%',    11.5, 14.5),
+      ],
+      interpretation:'Normocytic anemia of CKD. Continue Epoetin Alfa M/W/F; recheck Hgb in 2 weeks.' },
+    { id:'l106b', type:'CMP', panelName:'Comprehensive Metabolic Panel + Phos', collectedAt:'2026-05-10 06:00', resultedAt:'2026-05-10 08:45', status:'Final', orderingMD:'Dr. C. Murphy MD',
+      components:[
+        _c('Sodium',     138, 'mEq/L', 135, 145, { paramKey:'na' }),
+        _c('Potassium',  5.0, 'mEq/L', 3.5, 5.0, { paramKey:'k' }),
+        _c('Chloride',   104, 'mEq/L', 98, 107),
+        _c('CO₂',        20,  'mEq/L', 22, 29),
+        _c('BUN',        62,  'mg/dL', 7, 20),
+        _c('Creatinine', 2.6, 'mg/dL', 0.7, 1.3, { paramKey:'cr' }),
+        _c('eGFR',       18,  'mL/min/1.73m²', 60, 120, { paramKey:'egfr', critical:true }),
+        _c('Glucose',    98,  'mg/dL', 70, 99,   { paramKey:'glucose' }),
+        _c('Calcium',    8.2, 'mg/dL', 8.5, 10.5,{ paramKey:'ca' }),
+        _c('Phosphate',  5.8, 'mg/dL', 2.5, 4.5, { paramKey:'phos' }),
+        _c('Uric Acid',  8.4, 'mg/dL', 3.4, 7.0),
+      ],
+      interpretation:'CKD Stage 4. Hyperphosphatemia – continue Sevelamer with meals. K+ at upper limit – avoid ACEi.' },
+  ],
+
+  // ── p107 Rosa Mendez – Post-op Hip, DM2 ──────────────────────────────────
+  p107: [
+    { id:'l107a', type:'CBC', panelName:'Complete Blood Count (post-op Day 5)', collectedAt:'2026-05-11 06:15', resultedAt:'2026-05-11 08:30', status:'Final', orderingMD:'Dr. L. Hernandez MD',
+      components:[
+        _c('WBC',         10.8,'K/µL', 4.5, 11.0),
+        _c('Hemoglobin',  10.6,'g/dL', 12.0, 15.5, { paramKey:'hgb' }),
+        _c('Hematocrit',  31.8,'%',    36, 46,     { paramKey:'hct' }),
+        _c('Platelets',   268, 'K/µL', 150, 400,   { paramKey:'plt' }),
+      ],
+      interpretation:'Mild post-op anemia (acceptable, no transfusion). WBC at upper limit – monitor wound for infection.' },
+    { id:'l107b', type:'CMP', panelName:'Comprehensive Metabolic Panel', collectedAt:'2026-05-11 06:15', resultedAt:'2026-05-11 08:45', status:'Final', orderingMD:'Dr. L. Hernandez MD',
+      components:[
+        _c('Sodium',     137, 'mEq/L', 135, 145, { paramKey:'na' }),
+        _c('Potassium',  3.9, 'mEq/L', 3.5, 5.0, { paramKey:'k' }),
+        _c('BUN',        18,  'mg/dL', 7, 20),
+        _c('Creatinine', 0.9, 'mg/dL', 0.6, 1.1, { paramKey:'cr' }),
+        _c('eGFR',       74,  'mL/min/1.73m²', 60, 120, { paramKey:'egfr' }),
+        _c('Glucose',    192, 'mg/dL', 70, 99,   { paramKey:'glucose' }),
+      ],
+      interpretation:'Persistent hyperglycemia – stress response and missed Metformin dose pre-op. Sliding scale active.' },
+  ],
+
+  // ── p108 William Johnson – CHF, CAD, Vascular Dementia ──────────────────
+  p108: [
+    { id:'l108a', type:'CMP', panelName:'Comprehensive Metabolic Panel', collectedAt:'2026-05-10 06:10', resultedAt:'2026-05-10 08:35', status:'Final', orderingMD:'Dr. A. Johnson MD',
+      components:[
+        _c('Sodium',     135, 'mEq/L', 135, 145, { paramKey:'na' }),
+        _c('Potassium',  3.6, 'mEq/L', 3.5, 5.0, { paramKey:'k' }),
+        _c('BUN',        28,  'mg/dL', 7, 20),
+        _c('Creatinine', 1.2, 'mg/dL', 0.7, 1.3, { paramKey:'cr' }),
+        _c('eGFR',       58,  'mL/min/1.73m²', 60, 120, { paramKey:'egfr' }),
+        _c('Glucose',    104, 'mg/dL', 70, 99,   { paramKey:'glucose' }),
+        _c('Magnesium',  1.9, 'mg/dL', 1.7, 2.2, { paramKey:'mg' }),
+      ],
+      interpretation:'Borderline pre-renal azotemia from diuresis. K+ at low-normal – continue oral KCl if dose increased.' },
+    { id:'l108b', type:'BNP', panelName:'B-Type Natriuretic Peptide', collectedAt:'2026-05-10 06:10', resultedAt:'2026-05-10 09:00', status:'Final', orderingMD:'Dr. A. Johnson MD',
+      components:[ _c('BNP', 480, 'pg/mL', 0, 100, { paramKey:'bnp' }) ],
+      interpretation:'Elevated; trending down from 720 last month. Continue current regimen.' },
+  ],
+
+  // ── p109 Helen Nakamura – Parkinson's, Anxiety, Hypothyroid ─────────────
+  p109: [
+    { id:'l109a', type:'TFT', panelName:'Thyroid Function Panel', collectedAt:'2026-05-09 06:30', resultedAt:'2026-05-09 12:30', status:'Final', orderingMD:'Dr. M. Tanaka MD',
+      components:[
+        _c('TSH',     1.8, 'mIU/L', 0.4, 4.0, { paramKey:'tsh' }),
+        _c('Free T4', 1.2, 'ng/dL', 0.8, 1.8),
+      ],
+      interpretation:'Euthyroid on current Levothyroxine 75 mcg. Continue dose.' },
+    { id:'l109b', type:'CMP', panelName:'Comprehensive Metabolic Panel', collectedAt:'2026-05-09 06:30', resultedAt:'2026-05-09 09:20', status:'Final', orderingMD:'Dr. M. Tanaka MD',
+      components:[
+        _c('Sodium',     140, 'mEq/L', 135, 145, { paramKey:'na' }),
+        _c('Potassium',  4.2, 'mEq/L', 3.5, 5.0, { paramKey:'k' }),
+        _c('Creatinine', 0.7, 'mg/dL', 0.6, 1.1, { paramKey:'cr' }),
+        _c('eGFR',       86,  'mL/min/1.73m²', 60, 120, { paramKey:'egfr' }),
+        _c('Glucose',    94,  'mg/dL', 70, 99,   { paramKey:'glucose' }),
+        _c('Calcium',    9.6, 'mg/dL', 8.5, 10.5,{ paramKey:'ca' }),
+      ],
+      interpretation:'Within normal limits.' },
+  ],
+
+  // ── p110 Thomas Burke – NSCLC Stage IV, Comfort Care ────────────────────
+  p110: [
+    { id:'l110a', type:'CBC', panelName:'Complete Blood Count', collectedAt:'2026-05-08 07:00', resultedAt:'2026-05-08 09:15', status:'Final', orderingMD:"Dr. F. O'Sullivan MD",
+      components:[
+        _c('WBC',         13.6,'K/µL', 4.5, 11.0),
+        _c('Hemoglobin',  10.1,'g/dL', 13.5, 17.5, { paramKey:'hgb' }),
+        _c('Hematocrit',  30.4,'%',    41, 53,     { paramKey:'hct' }),
+        _c('Platelets',   178, 'K/µL', 150, 400,   { paramKey:'plt' }),
+      ],
+      interpretation:'Mild leukocytosis – paraneoplastic. Anemia of chronic disease. No transfusion per goals of care.' },
+    { id:'l110b', type:'CMP', panelName:'Comprehensive Metabolic Panel', collectedAt:'2026-05-08 07:00', resultedAt:'2026-05-08 09:30', status:'Final', orderingMD:"Dr. F. O'Sullivan MD",
+      components:[
+        _c('Sodium',     132, 'mEq/L', 135, 145, { paramKey:'na' }),
+        _c('Potassium',  4.6, 'mEq/L', 3.5, 5.0, { paramKey:'k' }),
+        _c('Calcium',    10.8,'mg/dL', 8.5, 10.5,{ paramKey:'ca' }),
+        _c('Albumin',    2.8, 'g/dL',  3.5, 5.0),
+        _c('Glucose',    108, 'mg/dL', 70, 99,   { paramKey:'glucose' }),
+      ],
+      interpretation:'Hypercalcemia of malignancy + hyponatremia (SIADH). Treat symptoms per comfort plan.' },
+  ],
+
+  // ── p111 Mei-Ling Ho – Schizophrenia, DM2, HTN ──────────────────────────
+  p111: [
+    { id:'l111a', type:'CMP', panelName:'Comprehensive Metabolic Panel', collectedAt:'2026-05-09 06:45', resultedAt:'2026-05-09 09:00', status:'Final', orderingMD:'Dr. W. Chen MD',
+      components:[
+        _c('Sodium',     141, 'mEq/L', 135, 145, { paramKey:'na' }),
+        _c('Potassium',  4.3, 'mEq/L', 3.5, 5.0, { paramKey:'k' }),
+        _c('Creatinine', 0.9, 'mg/dL', 0.6, 1.1, { paramKey:'cr' }),
+        _c('eGFR',       74,  'mL/min/1.73m²', 60, 120, { paramKey:'egfr' }),
+        _c('Glucose',    178, 'mg/dL', 70, 99,   { paramKey:'glucose' }),
+        _c('ALT',        62,  'U/L',   7, 56),
+      ],
+      interpretation:'Hepatic steatosis suspected (mild ALT elevation, atypical antipsychotic). Recheck in 3 months.' },
+    { id:'l111b', type:'HBA1C', panelName:'Hemoglobin A1c', collectedAt:'2026-05-09 06:45', resultedAt:'2026-05-09 13:00', status:'Final', orderingMD:'Dr. W. Chen MD',
+      components:[ _c('HbA1c', 7.8, '%', 4.0, 5.6, { paramKey:'a1c' }) ],
+      interpretation:'Goal <7.5% (metabolic monitoring on atypical antipsychotic). Continue Metformin.' },
+    { id:'l111c', type:'LIPID', panelName:'Lipid Panel (Antipsychotic Monitoring)', collectedAt:'2026-05-09 06:45', resultedAt:'2026-05-09 13:10', status:'Final', orderingMD:'Dr. W. Chen MD',
+      components:[
+        _c('Total Cholesterol', 234, 'mg/dL', 0, 200),
+        _c('LDL',                146,'mg/dL', 0, 100),
+        _c('HDL',                38, 'mg/dL', 40, 100),
+        _c('Triglycerides',     220, 'mg/dL', 0, 150),
+      ],
+      interpretation:'Mixed dyslipidemia, common with Quetiapine. Continue Atorvastatin 20 mg.' },
+  ],
+
+  // ── p112 George Okafor – Sickle Cell Disease ────────────────────────────
+  p112: [
+    { id:'l112a', type:'CBC', panelName:'Complete Blood Count w/ Differential', collectedAt:'2026-05-11 06:00', resultedAt:'2026-05-11 08:20', status:'Final', orderingMD:'Dr. E. Obi MD',
+      components:[
+        _c('WBC',         11.8,'K/µL', 4.5, 11.0),
+        _c('RBC',         3.1, 'M/µL', 4.7, 6.1, { paramKey:'rbc' }),
+        _c('Hemoglobin',  8.6, 'g/dL', 13.5, 17.5, { paramKey:'hgb' }),
+        _c('Hematocrit',  26.0,'%',    41, 53,     { paramKey:'hct' }),
+        _c('MCV',         84,  'fL',   80, 100),
+        _c('Platelets',   428, 'K/µL', 150, 400,   { paramKey:'plt' }),
+        _c('Reticulocyte',8.2, '%',    0.5, 1.5),
+      ],
+      interpretation:'Chronic hemolytic anemia from SCD. Reticulocytosis appropriate. No acute crisis.' },
+    { id:'l112b', type:'HEMOLYSIS', panelName:'Hemolysis Panel', collectedAt:'2026-05-11 06:00', resultedAt:'2026-05-11 09:10', status:'Final', orderingMD:'Dr. E. Obi MD',
+      components:[
+        _c('LDH',         412, 'U/L', 140, 280),
+        _c('Total Bili',  2.6, 'mg/dL', 0.1, 1.2),
+        _c('Haptoglobin', 18,  'mg/dL', 30, 200),
+      ],
+      interpretation:'Chronic intravascular hemolysis – baseline for SCD.' },
+  ],
+
+  // ── p113 Svetlana Petrov – CVA R MCA, Dysphagia ─────────────────────────
+  p113: [
+    { id:'l113a', type:'CMP', panelName:'Comprehensive Metabolic Panel', collectedAt:'2026-05-10 06:30', resultedAt:'2026-05-10 09:10', status:'Final', orderingMD:'Dr. I. Volkov MD',
+      components:[
+        _c('Sodium',     138, 'mEq/L', 135, 145, { paramKey:'na' }),
+        _c('Potassium',  4.1, 'mEq/L', 3.5, 5.0, { paramKey:'k' }),
+        _c('Creatinine', 0.8, 'mg/dL', 0.6, 1.1, { paramKey:'cr' }),
+        _c('eGFR',       78,  'mL/min/1.73m²', 60, 120, { paramKey:'egfr' }),
+        _c('Glucose',    98,  'mg/dL', 70, 99,   { paramKey:'glucose' }),
+      ],
+      interpretation:'Within normal limits.' },
+    { id:'l113b', type:'LIPID', panelName:'Lipid Panel', collectedAt:'2026-05-10 06:30', resultedAt:'2026-05-10 13:00', status:'Final', orderingMD:'Dr. I. Volkov MD',
+      components:[
+        _c('Total Cholesterol', 174, 'mg/dL', 0, 200),
+        _c('LDL',                82, 'mg/dL', 0, 100),
+        _c('HDL',                54, 'mg/dL', 50, 100),
+        _c('Triglycerides',     128, 'mg/dL', 0, 150),
+      ],
+      interpretation:'Goal LDL <70 (secondary prevention). Already on Atorvastatin 40 mg; consider PCSK9 if intolerant.' },
+  ],
+
+  // ── p114 Earl Washington – Severe Dementia, Comfort Care ────────────────
+  p114: [
+    { id:'l114a', type:'BMP', panelName:'Basic Metabolic Panel (per comfort plan)', collectedAt:'2026-05-06 07:00', resultedAt:'2026-05-06 09:20', status:'Final', orderingMD:'Dr. A. Johnson MD',
+      components:[
+        _c('Sodium',     146, 'mEq/L', 135, 145, { paramKey:'na' }),
+        _c('Potassium',  4.4, 'mEq/L', 3.5, 5.0, { paramKey:'k' }),
+        _c('BUN',        38,  'mg/dL', 7, 20),
+        _c('Creatinine', 1.3, 'mg/dL', 0.7, 1.3, { paramKey:'cr' }),
+        _c('Glucose',    104, 'mg/dL', 70, 99,   { paramKey:'glucose' }),
+      ],
+      interpretation:'Pre-renal picture from reduced PO intake. Per family directive, no IV hydration – continue mouth care.' },
+  ],
+
+  // ── p115 Carmen Reyes – MS, Neurogenic Bladder ──────────────────────────
+  p115: [
+    { id:'l115a', type:'CMP', panelName:'Comprehensive Metabolic Panel', collectedAt:'2026-05-09 06:50', resultedAt:'2026-05-09 09:30', status:'Final', orderingMD:'Dr. M. Reyes MD',
+      components:[
+        _c('Sodium',     140, 'mEq/L', 135, 145, { paramKey:'na' }),
+        _c('Potassium',  4.2, 'mEq/L', 3.5, 5.0, { paramKey:'k' }),
+        _c('Creatinine', 0.8, 'mg/dL', 0.6, 1.1, { paramKey:'cr' }),
+        _c('eGFR',       84,  'mL/min/1.73m²', 60, 120, { paramKey:'egfr' }),
+        _c('Glucose',    92,  'mg/dL', 70, 99,   { paramKey:'glucose' }),
+        _c('Vitamin D',  22,  'ng/mL', 30, 100),
+      ],
+      interpretation:'Vitamin D insufficiency – continue 4000 IU daily. Otherwise WNL.' },
+    { id:'l115b', type:'UA', panelName:'Urinalysis (Foley)', collectedAt:'2026-05-11 06:00', resultedAt:'2026-05-11 08:15', status:'Final', orderingMD:'Dr. M. Reyes MD',
+      components:[
+        _c('Color', 'Yellow',  '', null, null, { flag:null }),
+        _c('Clarity', 'Clear', '', null, null, { flag:null }),
+        _c('Specific Gravity', 1.015, '', 1.005, 1.030),
+        _c('pH', 6.0, '', 4.5, 8.0),
+        _c('Leukocyte Esterase', 'Negative', '', null, null, { flag:null }),
+        _c('Nitrites', 'Negative', '', null, null, { flag:null }),
+        _c('Bacteria', 'None', '', null, null, { flag:null }),
+      ],
+      interpretation:'No UTI. Continue routine foley care q-shift.' },
+  ],
+
+  // ── p116 Frank DeLuca – CAD post-CABG, DM2, PVD ─────────────────────────
+  p116: [
+    { id:'l116a', type:'CMP', panelName:'Comprehensive Metabolic Panel', collectedAt:'2026-05-09 06:35', resultedAt:'2026-05-09 09:25', status:'Final', orderingMD:'Dr. V. Romano MD',
+      components:[
+        _c('Sodium',     139, 'mEq/L', 135, 145, { paramKey:'na' }),
+        _c('Potassium',  4.5, 'mEq/L', 3.5, 5.0, { paramKey:'k' }),
+        _c('BUN',        22,  'mg/dL', 7, 20),
+        _c('Creatinine', 1.1, 'mg/dL', 0.7, 1.3, { paramKey:'cr' }),
+        _c('eGFR',       64,  'mL/min/1.73m²', 60, 120, { paramKey:'egfr' }),
+        _c('Glucose',    198, 'mg/dL', 70, 99,   { paramKey:'glucose' }),
+        _c('ALT',        38,  'U/L',   7, 56),
+      ],
+      interpretation:'Diabetic with mild renal insufficiency. AST/ALT WNL on Atorvastatin 80 mg.' },
+    { id:'l116b', type:'HBA1C', panelName:'Hemoglobin A1c', collectedAt:'2026-05-09 06:35', resultedAt:'2026-05-09 13:30', status:'Final', orderingMD:'Dr. V. Romano MD',
+      components:[ _c('HbA1c', 7.4, '%', 4.0, 5.6, { paramKey:'a1c' }) ],
+      interpretation:'Goal <7%. Insulin Glargine 24 units titrated to fasting BG 110–140.' },
+    { id:'l116c', type:'LIPID', panelName:'Lipid Panel (Post-CABG)', collectedAt:'2026-05-09 06:35', resultedAt:'2026-05-09 13:40', status:'Final', orderingMD:'Dr. V. Romano MD',
+      components:[
+        _c('Total Cholesterol', 142, 'mg/dL', 0, 200),
+        _c('LDL',                62, 'mg/dL', 0, 70),
+        _c('HDL',                44, 'mg/dL', 40, 100),
+        _c('Triglycerides',     176, 'mg/dL', 0, 150),
+      ],
+      interpretation:'LDL at secondary-prevention goal. Continue high-intensity Atorvastatin.' },
+  ],
+
+  // ── p117 Agnes Kowalczyk – Dementia, Osteoporosis, Falls ────────────────
+  p117: [
+    { id:'l117a', type:'CMP', panelName:'Comprehensive Metabolic Panel', collectedAt:'2026-05-09 06:55', resultedAt:'2026-05-09 09:40', status:'Final', orderingMD:'Dr. P. Kowal MD',
+      components:[
+        _c('Sodium',     139, 'mEq/L', 135, 145, { paramKey:'na' }),
+        _c('Potassium',  4.1, 'mEq/L', 3.5, 5.0, { paramKey:'k' }),
+        _c('Calcium',    9.0, 'mg/dL', 8.5, 10.5,{ paramKey:'ca' }),
+        _c('Vitamin D',  18,  'ng/mL', 30, 100),
+        _c('Creatinine', 0.9, 'mg/dL', 0.6, 1.1, { paramKey:'cr' }),
+      ],
+      interpretation:'Vitamin D deficient – consider escalating supplementation.' },
+  ],
+
+  // ── p118 David Kim – ESRD on Hemodialysis, DM2 ──────────────────────────
+  p118: [
+    { id:'l118a', type:'CMP', panelName:'Pre-Dialysis Comprehensive Metabolic Panel + Phos/Mg', collectedAt:'2026-05-11 05:45', resultedAt:'2026-05-11 07:55', status:'Final', orderingMD:'Dr. J. Park MD',
+      components:[
+        _c('Sodium',     136, 'mEq/L', 135, 145, { paramKey:'na' }),
+        _c('Potassium',  5.4, 'mEq/L', 3.5, 5.0, { paramKey:'k' }),
+        _c('Chloride',   100, 'mEq/L', 98, 107),
+        _c('CO₂',        18,  'mEq/L', 22, 29),
+        _c('BUN',        78,  'mg/dL', 7, 20),
+        _c('Creatinine', 8.4, 'mg/dL', 0.7, 1.3, { paramKey:'cr' }),
+        _c('eGFR',       8,   'mL/min/1.73m²', 60, 120, { paramKey:'egfr', critical:true }),
+        _c('Glucose',    214, 'mg/dL', 70, 99,   { paramKey:'glucose' }),
+        _c('Calcium',    8.4, 'mg/dL', 8.5, 10.5,{ paramKey:'ca' }),
+        _c('Phosphate',  6.2, 'mg/dL', 2.5, 4.5, { paramKey:'phos' }),
+        _c('Magnesium',  2.3, 'mg/dL', 1.7, 2.2, { paramKey:'mg' }),
+      ],
+      interpretation:'Pre-dialysis hyperkalemia & hyperphosphatemia – expected. Will correct with today\'s HD session. AVOID ACEi.' },
+    { id:'l118b', type:'CBC', panelName:'Complete Blood Count', collectedAt:'2026-05-11 05:45', resultedAt:'2026-05-11 08:00', status:'Final', orderingMD:'Dr. J. Park MD',
+      components:[
+        _c('WBC',         5.8, 'K/µL', 4.5, 11.0),
+        _c('Hemoglobin',  9.8, 'g/dL', 13.5, 17.5, { paramKey:'hgb' }),
+        _c('Hematocrit',  29.4,'%',    41, 53,     { paramKey:'hct' }),
+        _c('Platelets',   168, 'K/µL', 150, 400,   { paramKey:'plt' }),
+      ],
+      interpretation:'Anemia of CKD/ESRD – on Epoetin via dialysis unit. Target Hgb 10–11 g/dL.' },
+    { id:'l118c', type:'HBA1C', panelName:'Hemoglobin A1c', collectedAt:'2026-05-08 06:00', resultedAt:'2026-05-08 12:40', status:'Final', orderingMD:'Dr. J. Park MD',
+      components:[ _c('HbA1c', 7.6, '%', 4.0, 5.6, { paramKey:'a1c' }) ],
+      interpretation:'Note: HbA1c unreliable in ESRD due to shortened RBC lifespan. Use glucose averages.' },
+  ],
+};
+
+const IMAGING_DB = {
+  p102: [
+    { id:'img102a', modality:'Echocardiogram', study:'Transthoracic Echo with Doppler', performedAt:'2026-05-02 10:15', reportedAt:'2026-05-02 14:30', radiologist:'Dr. T. Andersen MD (Cardiology)', status:'Final',
+      findings:'LV chamber moderately dilated. LV systolic function moderately reduced, EF 35%. Diastolic dysfunction Grade II. Mild MR. Mild TR with estimated RVSP 38 mmHg. Left atrium moderately enlarged. No pericardial effusion.',
+      impression:'Moderate systolic dysfunction with EF 35%. Findings consistent with chronic ischemic cardiomyopathy. Recommend continued GDMT (beta-blocker + ACEi + diuretic).' },
+  ],
+  p104: [
+    { id:'img104a', modality:'Chest X-Ray', study:'PA / Lateral Chest', performedAt:'2026-05-09 11:00', reportedAt:'2026-05-09 12:45', radiologist:'Dr. H. Park MD', status:'Final',
+      findings:'Hyperinflated lung fields with flattened diaphragms. Bullous changes at apices. No focal consolidation or pleural effusion. Cardiac silhouette WNL. No acute osseous abnormality.',
+      impression:'COPD with apical bullous emphysematous change. No acute cardiopulmonary process.' },
+  ],
+  p105: [
+    { id:'img105a', modality:'CT Head', study:'Non-Contrast CT of the Head (Day 7 post-CVA)', performedAt:'2026-05-04 09:30', reportedAt:'2026-05-04 11:10', radiologist:'Dr. M. Suzuki MD', status:'Final',
+      findings:'Mature hypodensity in the left middle cerebral artery territory involving the frontal and parietal operculum and underlying corona radiata, consistent with subacute infarction. No hemorrhagic transformation. No midline shift. Ventricles and basal cisterns are patent. Chronic small-vessel ischemic disease in the periventricular white matter.',
+      impression:'Subacute left MCA territory infarction without hemorrhagic transformation. No new acute findings.' },
+  ],
+  p107: [
+    { id:'img107a', modality:'X-Ray Right Hip', study:'Post-Operative AP and Lateral Right Hip', performedAt:'2026-05-07 14:00', reportedAt:'2026-05-07 15:30', radiologist:'Dr. K. Bergmann MD', status:'Final',
+      findings:'Right intertrochanteric femur fracture status post fixation with cephalomedullary nail (gamma-3 type). Hardware in satisfactory alignment without loosening. Fracture lines well reduced. No acute periprosthetic fracture. Soft-tissue swelling present, expected.',
+      impression:'Satisfactory post-operative alignment of right intertrochanteric femur fracture fixation.' },
+  ],
+  p110: [
+    { id:'img110a', modality:'CT Chest', study:'CT Chest with Contrast – Restaging', performedAt:'2026-04-28 09:15', reportedAt:'2026-04-28 14:45', radiologist:'Dr. R. Iwanaga MD (Thoracic)', status:'Final',
+      findings:'Spiculated 5.4 × 4.8 cm mass in the right upper lobe with invasion of the adjacent mediastinal pleura. Right hilar and subcarinal lymphadenopathy. Multiple bilateral pulmonary nodules, largest 1.4 cm. Stable bony metastasis to right 7th rib. No new metastatic disease.',
+      impression:'Stage IV NSCLC with stable primary mass and pulmonary metastases. Goals-of-care discussion ongoing.' },
+  ],
+  p101: [
+    { id:'img101a', modality:'DEXA', study:'Bone Mineral Density – Lumbar Spine and Bilateral Hips', performedAt:'2026-04-22 13:30', reportedAt:'2026-04-22 16:00', radiologist:'Dr. G. Patel MD', status:'Final',
+      findings:'Lumbar spine T-score −2.7. Total hip T-score −2.4 right, −2.5 left. Femoral neck T-score −2.6 bilaterally. FRAX 10-year major osteoporotic fracture probability 18%.',
+      impression:'Osteoporosis. Continue Calcium/Vitamin D. Consider bisphosphonate therapy.' },
+  ],
+};
+
+const NOTES_DB = {
+  p102: [
+    { id:'note102a', type:'Physician Daily Note', author:'Dr. R. Martinez MD', authoredAt:'2026-05-11 09:45', title:'CHF Decompensation – Day 4',
+      body:'80 yo M with CHF (EF 35%), AFib on Warfarin, CKD-3. Admitted with volume overload. Diuresis with PO Furosemide 40 mg daily; net negative 1.6 L since admission. Daily weights trending down (−4 lb total). INR 2.4 therapeutic. K+ 4.4. BNP 612, down from 845. Plan: continue current regimen, recheck BMP in 48 h, target net −2 L by Friday. Will reassess for transition to outpatient diuretic.',
+      signed:true },
+  ],
+  p104: [
+    { id:'note104a', type:'Pulmonology Consult', author:'Dr. L. Schmidt MD (Pulm)', authoredAt:'2026-05-09 13:30', title:'COPD GOLD III – Stable',
+      body:'Patient with GOLD Stage III COPD, on Tiotropium and Albuterol. Recent ABG shows compensated respiratory acidosis with hypoxemia (pO₂ 62 on RA). Continue current home-O₂ 2 L NC. Consider pulmonary rehab if functional. Carbidopa-Levodopa timing adequate.',
+      signed:true },
+  ],
+  p107: [
+    { id:'note107a', type:'PT/OT Evaluation', author:'M. Garcia PT, DPT', authoredAt:'2026-05-11 14:20', title:'Initial PT Eval – Post-Op Day 5 R Hip',
+      body:'Patient transferred from bed to chair with min A × 2. WBAT per ortho. Tolerated 10 min seated; ambulated 8 ft with rolling walker, contact-guard. No reports of acute pain during transfers; pain score 4/10 at rest, 6/10 with movement. Plan: BID gait training, goal 50 ft with walker × 2 by end of week.',
+      signed:true },
+  ],
+  p110: [
+    { id:'note110a', type:'Palliative Care Note', author:'Dr. F. Henderson MD (Pall)', authoredAt:'2026-05-10 11:00', title:'Goals of Care Update',
+      body:'Met with patient and family. Pt continues to prioritize comfort and time with family over disease-directed therapy. Pain controlled on Morphine SR 30 mg BID with PRN concentrate. SOB managed with Albuterol nebs and morphine. Family reassured. Plan: continue current regimen, expect gentle decline over weeks. Hospice eligible.',
+      signed:true },
+  ],
+  p118: [
+    { id:'note118a', type:'Nephrology Note', author:'Dr. J. Park MD', authoredAt:'2026-05-11 08:30', title:'Pre-Dialysis Assessment – Mon',
+      body:'Pre-HD labs reviewed: K+ 5.4, Phos 6.2, BUN 78, Cr 8.4. Patient tolerated last HD session well, target UF 2.5 L today given fluid restriction compliance. Right forearm fistula: thrill +, bruit +, no signs of infection. Hold AM meds (Amlodipine, Carvedilol AM dose) until post-HD. Will see post-session for re-evaluation.',
+      signed:true },
+  ],
+  p114: [
+    { id:'note114a', type:'Comfort Care Plan Update', author:'Dr. A. Johnson MD', authoredAt:'2026-05-10 10:15', title:'Goals of Care – Continued Comfort Focus',
+      body:'92 yo M with severe Alzheimer\'s dementia, on comfort-only plan per family directive. Eating only sips. Pre-renal azotemia per latest BMP. No hospitalization or IV hydration per family wishes. Symptom-directed care only. Family is at bedside. Notify son Earl Jr. with any change in status.',
+      signed:true },
+  ],
+};
+
+// ─── DOC UTILITY ACCESSORS ────────────────────────────────────────────────────
+function getPatientLabs(patientId)     { return LABS_DB[patientId]    || []; }
+function getPatientImaging(patientId)  { return IMAGING_DB[patientId] || []; }
+function getPatientNotes(patientId)    { return NOTES_DB[patientId]   || []; }
+
+// Find the most-recent lab component matching a paramKey (e.g. 'inr', 'k', 'na').
+// Returns { value, unit, ts, lab, component } or null.
+function getLatestLabValue(patientId, paramKey) {
+  const labs = getPatientLabs(patientId);
+  let best = null;
+  labs.forEach(lab => {
+    (lab.components || []).forEach(c => {
+      if (c.paramKey !== paramKey) return;
+      const ts = new Date(lab.resultedAt || lab.collectedAt).getTime();
+      if (!best || ts > best.ts) best = { value:c.value, unit:c.unit, ts, lab, component:c };
+    });
+  });
+  return best;
+}
+
+// Reading object that merges parsed vitals + most-recent lab values. This is
+// what the hold-parameter engine evaluates against, so a Warfarin order with
+// inrMax:3.5 will be checked against the patient's most-recent INR result.
+function getPatientReadings(patient) {
+  const parsed = parsePatientVitals(patient.vitals);
+  // Always prefer lab value over vitals for these analytes.
+  const labKeys = ['inr','k','na','ca','glucose','hgb','egfr','cr','plt','mg','phos','tsh','bnp','a1c'];
+  parsed._labMeta = {}; // { key: { ts, stale, days } }
+  labKeys.forEach(key => {
+    const result = getLatestLabValue(patient.id, key);
+    if (!result) return;
+    if (key === 'inr')     parsed.inr     = result.value;
+    if (key === 'k')       parsed.k       = result.value;
+    if (key === 'na')      parsed.na      = result.value;
+    if (key === 'ca')      parsed.ca      = result.value;
+    if (key === 'glucose' && parsed.glucose == null) parsed.glucose = result.value;
+    // Staleness vs. demo "now" (anchor at 2026-05-12 noon so yesterday-morning
+    // labs read as "1d" rather than "0d"). Labs > 7 days = stale.
+    const demoNow = Date.parse('2026-05-12T12:00:00');
+    const ageDays = Math.max(0, Math.floor((demoNow - result.ts) / 86400000));
+    parsed._labMeta[key] = { ts:result.ts, ageDays, stale: ageDays > 7 };
+  });
+  return parsed;
+}
+
 // ─── UTILITY FUNCTIONS ────────────────────────────────────────────────────────
 function getAllPatients()       { return PATIENT_POOL; }
 function getPatientById(id)    { return PATIENT_POOL.find(p => p.id === id) || null; }

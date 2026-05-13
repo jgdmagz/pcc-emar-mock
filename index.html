@@ -113,11 +113,12 @@
       Census
     </button>
 
-    <!-- MAR / TAR / WAR main tabs -->
+    <!-- MAR / TAR / WAR / DOCS main tabs -->
     <div class="main-tab-group" role="tablist">
       <button class="main-tab active" data-main="mar" role="tab">MAR</button>
       <button class="main-tab" data-main="tar" role="tab">TAR</button>
       <button class="main-tab" data-main="war" role="tab">WAR</button>
+      <button class="main-tab" data-main="docs" role="tab">DOCS</button>
     </div>
 
     <div class="emar-topbar-right">
@@ -782,6 +783,77 @@
     <div class="modal-footer">
       <button class="btn-cancel" id="high-alert-cancel">Cancel</button>
       <button class="btn-confirm" id="high-alert-proceed">Confirm &amp; Proceed</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════
+     MODAL: LAB RESULT VIEWER
+═══════════════════════════════════════════════════ -->
+<div id="modal-lab" class="modal-overlay" hidden role="dialog" aria-modal="true">
+  <div class="modal-sheet modal-lg">
+    <div class="modal-drag-bar"></div>
+    <div class="modal-hd">
+      <div class="modal-hd-left">
+        <div class="modal-badge badge-lab" id="lab-modal-type">LAB</div>
+        <h2 class="modal-title" id="lab-modal-title"></h2>
+      </div>
+      <button class="modal-x" id="lab-modal-close">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="doc-meta-row" id="lab-modal-meta"></div>
+      <div id="lab-modal-components"></div>
+      <div class="doc-interp" id="lab-modal-interp" hidden></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-confirm" id="lab-modal-done">Done</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════
+     MODAL: IMAGING REPORT VIEWER
+═══════════════════════════════════════════════════ -->
+<div id="modal-imaging" class="modal-overlay" hidden role="dialog" aria-modal="true">
+  <div class="modal-sheet modal-lg">
+    <div class="modal-drag-bar"></div>
+    <div class="modal-hd">
+      <div class="modal-hd-left">
+        <div class="modal-badge badge-img" id="img-modal-modality">IMAGING</div>
+        <h2 class="modal-title" id="img-modal-title"></h2>
+      </div>
+      <button class="modal-x" id="imaging-modal-close">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="doc-meta-row" id="img-modal-meta"></div>
+      <div id="img-modal-findings"></div>
+      <div id="img-modal-impression"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-confirm" id="imaging-modal-done">Done</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════
+     MODAL: PROGRESS NOTE VIEWER
+═══════════════════════════════════════════════════ -->
+<div id="modal-note" class="modal-overlay" hidden role="dialog" aria-modal="true">
+  <div class="modal-sheet modal-lg">
+    <div class="modal-drag-bar"></div>
+    <div class="modal-hd">
+      <div class="modal-hd-left">
+        <div class="modal-badge badge-note" id="note-modal-type">NOTE</div>
+        <h2 class="modal-title" id="note-modal-title"></h2>
+      </div>
+      <button class="modal-x" id="note-modal-close">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="doc-meta-row" id="note-modal-meta"></div>
+      <div id="note-modal-body"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-confirm" id="note-modal-done">Done</button>
     </div>
   </div>
 </div>

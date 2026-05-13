@@ -5,7 +5,7 @@
 // ─── STATE ────────────────────────────────────────────────────
 const state = {
   currentPatientId:  null,
-  currentMainTab:    'mar',        // 'mar' | 'tar' | 'war'
+  currentMainTab:    'mar',        // 'mar' | 'tar' | 'war' | 'docs'
   currentFilter:     'all',        // 'all'|'overdue'|'now'|'shift'|'prn'|'reminders'
   sortMode:          'room',
   searchQuery:       '',
@@ -341,6 +341,8 @@ function renderEmarContent(p) {
     content.innerHTML = buildTARContent(p);
   } else if (tab === 'war') {
     content.innerHTML = buildWARContent(p);
+  } else if (tab === 'docs') {
+    content.innerHTML = buildDocsContent(p);
   }
 }
 
@@ -415,7 +417,7 @@ function buildMARContent(p) {
 function buildParamChipsHTML(med, patient) {
   const params = listHoldParams(med.holdParameters || {});
   if (!params.length) return '';
-  const parsed   = parsePatientVitals(patient.vitals);
+  const parsed   = getPatientReadings(patient);
   const evalRes  = evaluateHoldParameters(med, parsed);
   const breachKeys = new Set(evalRes.breaches.map(b => b.key));
   return `<div class="med-row-params" title="Hold parameters – auto-checked against current vitals">` +
@@ -444,7 +446,7 @@ function buildMedRow(p, med, medIdx, slot) {
   }[status] || 'ms-pending';
 
   // Detect any current breach so we can mark the row as "hold-recommended".
-  const parsedVitals = parsePatientVitals(p.vitals);
+  const parsedVitals = getPatientReadings(p);
   const evalRes      = evaluateHoldParameters(med, parsedVitals);
   const breachClass  = evalRes.breaches.length ? 'med-row-breach' : '';
 
@@ -569,6 +571,179 @@ function buildWARContent(p) {
         </div>
       </div>`;
   }).join('');
+}
+
+// ─── DOCS (LABS / IMAGING / NOTES) CONTENT ────────────────────
+function _fmtDocDate(s) {
+  if (!s) return '';
+  // Accepts 'YYYY-MM-DD HH:MM' → 'May 11, 2026 · 06:10'
+  const [d,t] = s.split(' ');
+  if (!d) return s;
+  const [y,m,day] = d.split('-').map(Number);
+  const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  return `${months[(m||1)-1]} ${day}, ${y}${t ? ' · '+t : ''}`;
+}
+
+function _labFlagHTML(flag, critical) {
+  if (critical) return '<span class="lab-flag lab-flag-cr">CRITICAL</span>';
+  if (flag === 'H')  return '<span class="lab-flag lab-flag-h">H</span>';
+  if (flag === 'L')  return '<span class="lab-flag lab-flag-l">L</span>';
+  if (flag === 'CR') return '<span class="lab-flag lab-flag-cr">CR</span>';
+  return '';
+}
+
+function _abnormalCount(lab) {
+  return (lab.components || []).reduce((n,c) => n + (c.flag || c.critical ? 1 : 0), 0);
+}
+
+function buildDocsContent(p) {
+  const labs    = getPatientLabs(p.id);
+  const imaging = getPatientImaging(p.id);
+  const notes   = getPatientNotes(p.id);
+
+  if (!labs.length && !imaging.length && !notes.length) {
+    return `<div class="empty-state"><div class="empty-state-icon">📄</div><div class="empty-state-msg">No documents on file for this resident.</div></div>`;
+  }
+
+  let html = '';
+
+  // ── Labs section
+  if (labs.length) {
+    html += `<div class="docs-section-header">Recent Labs <span class="docs-section-count">${labs.length}</span></div>`;
+    html += '<div class="docs-list">';
+    labs.forEach(lab => {
+      const abn = _abnormalCount(lab);
+      html += `
+        <div class="doc-card" data-lab-card data-pt="${p.id}" data-lab-id="${lab.id}">
+          <div class="doc-card-row">
+            <div class="doc-card-icon doc-icon-lab">🧪</div>
+            <div class="doc-card-info">
+              <div class="doc-card-title">${escHtml(lab.panelName)}</div>
+              <div class="doc-card-sub">${escHtml(lab.type)} · Collected ${escHtml(_fmtDocDate(lab.collectedAt))}</div>
+              <div class="doc-card-sub2">Ordered by ${escHtml(lab.orderingMD)} · ${escHtml(lab.status)}</div>
+            </div>
+            <div class="doc-card-tail">
+              ${abn ? `<span class="doc-abn-pill">${abn} abnormal</span>` : '<span class="doc-ok-pill">All WNL</span>'}
+              <span class="doc-chevron">›</span>
+            </div>
+          </div>
+        </div>`;
+    });
+    html += '</div>';
+  }
+
+  // ── Imaging section
+  if (imaging.length) {
+    html += `<div class="docs-section-header">Imaging <span class="docs-section-count">${imaging.length}</span></div>`;
+    html += '<div class="docs-list">';
+    imaging.forEach(img => {
+      html += `
+        <div class="doc-card" data-img-card data-pt="${p.id}" data-img-id="${img.id}">
+          <div class="doc-card-row">
+            <div class="doc-card-icon doc-icon-img">📷</div>
+            <div class="doc-card-info">
+              <div class="doc-card-title">${escHtml(img.study)}</div>
+              <div class="doc-card-sub">${escHtml(img.modality)} · Performed ${escHtml(_fmtDocDate(img.performedAt))}</div>
+              <div class="doc-card-sub2">Read by ${escHtml(img.radiologist)} · ${escHtml(img.status)}</div>
+            </div>
+            <div class="doc-card-tail"><span class="doc-chevron">›</span></div>
+          </div>
+        </div>`;
+    });
+    html += '</div>';
+  }
+
+  // ── Notes section
+  if (notes.length) {
+    html += `<div class="docs-section-header">Progress Notes <span class="docs-section-count">${notes.length}</span></div>`;
+    html += '<div class="docs-list">';
+    notes.forEach(n => {
+      html += `
+        <div class="doc-card" data-note-card data-pt="${p.id}" data-note-id="${n.id}">
+          <div class="doc-card-row">
+            <div class="doc-card-icon doc-icon-note">📝</div>
+            <div class="doc-card-info">
+              <div class="doc-card-title">${escHtml(n.title)}</div>
+              <div class="doc-card-sub">${escHtml(n.type)} · ${escHtml(_fmtDocDate(n.authoredAt))}</div>
+              <div class="doc-card-sub2">${escHtml(n.author)} · ${n.signed ? '✓ Signed' : 'Unsigned'}</div>
+            </div>
+            <div class="doc-card-tail"><span class="doc-chevron">›</span></div>
+          </div>
+        </div>`;
+    });
+    html += '</div>';
+  }
+
+  return html;
+}
+
+// ─── DOC MODALS (lab / imaging / note viewers) ────────────────
+function openLabModal(ptId, labId) {
+  const labs = getPatientLabs(ptId);
+  const lab  = labs.find(l => l.id === labId);
+  if (!lab) return;
+
+  qs('#lab-modal-title').textContent = lab.panelName;
+  qs('#lab-modal-type').textContent  = lab.type;
+  qs('#lab-modal-meta').innerHTML = `
+    <div class="lab-meta-grid">
+      <div><span class="lm-lbl">Collected</span><span class="lm-val">${escHtml(_fmtDocDate(lab.collectedAt))}</span></div>
+      <div><span class="lm-lbl">Resulted</span><span class="lm-val">${escHtml(_fmtDocDate(lab.resultedAt || ''))}</span></div>
+      <div><span class="lm-lbl">Ordering MD</span><span class="lm-val">${escHtml(lab.orderingMD || '')}</span></div>
+      <div><span class="lm-lbl">Status</span><span class="lm-val">${escHtml(lab.status || '')}</span></div>
+    </div>`;
+  let comp = '<div class="lab-comp-grid"><div class="lc-row lc-header"><div>Component</div><div>Value</div><div>Reference</div><div></div></div>';
+  (lab.components || []).forEach(c => {
+    const refRange = (c.refLow != null && c.refHigh != null) ? `${c.refLow}–${c.refHigh}` : '—';
+    const rowCls = c.critical ? 'lc-row lc-critical' : (c.flag ? 'lc-row lc-abnormal' : 'lc-row');
+    comp += `<div class="${rowCls}">
+      <div class="lc-name">${escHtml(c.name)}</div>
+      <div class="lc-val">${escHtml(String(c.value))}${c.unit?` <span class="lc-unit">${escHtml(c.unit)}</span>`:''}</div>
+      <div class="lc-ref">${refRange}${c.unit?` <span class="lc-unit">${escHtml(c.unit)}</span>`:''}</div>
+      <div class="lc-flag">${_labFlagHTML(c.flag, c.critical)}</div>
+    </div>`;
+  });
+  comp += '</div>';
+  qs('#lab-modal-components').innerHTML = comp;
+  qs('#lab-modal-interp').innerHTML = lab.interpretation
+    ? `<strong>Interpretation:</strong> ${escHtml(lab.interpretation)}`
+    : '';
+  qs('#lab-modal-interp').hidden = !lab.interpretation;
+  openModal('modal-lab');
+}
+
+function openImagingModal(ptId, imgId) {
+  const list = getPatientImaging(ptId);
+  const img  = list.find(i => i.id === imgId);
+  if (!img) return;
+  qs('#img-modal-title').textContent = img.study;
+  qs('#img-modal-modality').textContent = img.modality;
+  qs('#img-modal-meta').innerHTML = `
+    <div class="lab-meta-grid">
+      <div><span class="lm-lbl">Performed</span><span class="lm-val">${escHtml(_fmtDocDate(img.performedAt))}</span></div>
+      <div><span class="lm-lbl">Reported</span><span class="lm-val">${escHtml(_fmtDocDate(img.reportedAt || ''))}</span></div>
+      <div><span class="lm-lbl">Radiologist</span><span class="lm-val">${escHtml(img.radiologist || '')}</span></div>
+      <div><span class="lm-lbl">Status</span><span class="lm-val">${escHtml(img.status || '')}</span></div>
+    </div>`;
+  qs('#img-modal-findings').innerHTML  = `<div class="report-section-title">Findings</div><div class="report-body">${escHtml(img.findings || '')}</div>`;
+  qs('#img-modal-impression').innerHTML = `<div class="report-section-title">Impression</div><div class="report-body report-impression">${escHtml(img.impression || '')}</div>`;
+  openModal('modal-imaging');
+}
+
+function openNoteModal(ptId, noteId) {
+  const notes = getPatientNotes(ptId);
+  const n = notes.find(x => x.id === noteId);
+  if (!n) return;
+  qs('#note-modal-title').textContent = n.title;
+  qs('#note-modal-type').textContent  = n.type;
+  qs('#note-modal-meta').innerHTML = `
+    <div class="lab-meta-grid">
+      <div><span class="lm-lbl">Authored</span><span class="lm-val">${escHtml(_fmtDocDate(n.authoredAt))}</span></div>
+      <div><span class="lm-lbl">Author</span><span class="lm-val">${escHtml(n.author || '')}</span></div>
+      <div><span class="lm-lbl">Status</span><span class="lm-val">${n.signed ? '✓ Signed' : 'Unsigned'}</span></div>
+    </div>`;
+  qs('#note-modal-body').innerHTML = `<div class="report-body">${escHtml(n.body || '').replace(/\n/g,'<br>')}</div>`;
+  openModal('modal-note');
 }
 
 function updateMainTabUI() {
@@ -709,6 +884,8 @@ const VITAL_CONFIG = {
 };
 
 // Render a vitals snapshot inside the interlock modal, marking each cell green/red.
+// When lab-sourced (INR, K+, Na, Ca, BG-from-lab), shows a tiny "LAB" tag and the
+// age of the result in days; >7d gets a "stale" badge.
 function renderVitalsSnapshot(parsed, breaches) {
   const breachedFields = new Set(breaches.map(b => {
     switch (b.key) {
@@ -724,19 +901,29 @@ function renderVitalsSnapshot(parsed, breaches) {
       default: return null;
     }
   }).filter(Boolean));
-  const cell = (label, val, field, suffix='') => {
+  const labMeta = parsed._labMeta || {};
+  const cell = (label, val, field, suffix='', labKey=null) => {
     const breached = breachedFields.has(field);
     const cls = breached ? 'snap-cell snap-breach' : 'snap-cell';
     const display = val == null ? '—' : `${val}${suffix}`;
-    return `<div class="${cls}"><span class="snap-lbl">${label}</span><span class="snap-val">${display}</span></div>`;
+    let tag = '';
+    if (labKey && labMeta[labKey]) {
+      const m = labMeta[labKey];
+      const staleCls = m.stale ? ' snap-tag-stale' : '';
+      tag = `<span class="snap-tag${staleCls}" title="Lab result ${m.ageDays} day(s) ago">LAB · ${m.ageDays}d${m.stale?' STALE':''}</span>`;
+    }
+    return `<div class="${cls}"><span class="snap-lbl">${label}</span><span class="snap-val">${display}</span>${tag}</div>`;
   };
   return `<div class="vitals-snapshot">
-    ${cell('BP', parsed.sbp != null ? `${parsed.sbp}/${parsed.dbp}` : null, 'sbp')}
-    ${cell('HR', parsed.hr,      'hr',   ' bpm')}
-    ${cell('RR', parsed.resp,    'resp', '/min')}
-    ${cell('SpO₂', parsed.spo2,  'spo2', '%')}
-    ${cell('Temp', parsed.temp,  'temp', '°F')}
-    ${cell('BG', parsed.glucose, 'glucose')}
+    ${cell('BP',   parsed.sbp != null ? `${parsed.sbp}/${parsed.dbp}` : null, 'sbp')}
+    ${cell('HR',   parsed.hr,      'hr',   ' bpm')}
+    ${cell('RR',   parsed.resp,    'resp', '/min')}
+    ${cell('SpO₂', parsed.spo2,    'spo2', '%')}
+    ${cell('Temp', parsed.temp,    'temp', '°F')}
+    ${cell('BG',   parsed.glucose, 'glucose', '', 'glucose')}
+    ${cell('INR',  parsed.inr,     'inr', '', 'inr')}
+    ${cell('K⁺',   parsed.k,       'k',   ' mEq/L', 'k')}
+    ${cell('Na',   parsed.na,      'na',  ' mEq/L', 'na')}
   </div>`;
 }
 
@@ -746,7 +933,7 @@ function openVitalsModal(ptId, medIdx, slot) {
   state.pendingDocTarget = { ptId, medIdx, slot };
 
   const cfg = VITAL_CONFIG[med.vitalRequired] || { label: med.vitalRequired || 'Vital Sign', unit:'', guidance:'' };
-  const parsed   = parsePatientVitals(p.vitals);
+  const parsed   = getPatientReadings(p);
   const evalRes  = evaluateHoldParameters(med, parsed);
   const params   = listHoldParams(med.holdParameters || {});
   const customs  = (med.holdParameters && med.holdParameters.custom) || [];
@@ -1007,7 +1194,7 @@ function openMedDocModal(ptId, medIdx, slot) {
       paramPanel.hidden = true;
       paramPanel.innerHTML = '';
     } else {
-      const parsed = parsePatientVitals(p.vitals);
+      const parsed = getPatientReadings(p);
       const ev     = evaluateHoldParameters(med, parsed);
       const breachKeys = new Set(ev.breaches.map(b => b.key));
       let html = '<div class="param-panel-title">Hold Parameters</div>';
@@ -1484,6 +1671,24 @@ function init() {
       openWoundDocModal(woundDoc.dataset.pt, woundDoc.dataset.woundId, woundDoc.dataset.txId);
       return;
     }
+    // Lab card
+    const labCard = e.target.closest('[data-lab-card]');
+    if (labCard) {
+      openLabModal(labCard.dataset.pt, labCard.dataset.labId);
+      return;
+    }
+    // Imaging card
+    const imgCard = e.target.closest('[data-img-card]');
+    if (imgCard) {
+      openImagingModal(imgCard.dataset.pt, imgCard.dataset.imgId);
+      return;
+    }
+    // Note card
+    const noteCard = e.target.closest('[data-note-card]');
+    if (noteCard) {
+      openNoteModal(noteCard.dataset.pt, noteCard.dataset.noteId);
+      return;
+    }
   });
 
   // BCMA button
@@ -1496,6 +1701,18 @@ function init() {
   qs('#vitals-proceed').addEventListener('click', proceedFromVitals);
   const _vHold = qs('#vitals-hold-param');
   if (_vHold) _vHold.addEventListener('click', holdPerParameter);
+
+  // Lab / Imaging / Note viewer modals
+  ['lab','imaging','note'].forEach(kind => {
+    const id = `modal-${kind}`;
+    const ov = qs('#'+id);
+    if (!ov) return;
+    ov.addEventListener('click', e => { if (e.target === ov) closeModal(id); });
+    const x = qs(`#${kind}-modal-close`);
+    if (x) x.addEventListener('click', () => closeModal(id));
+    const d = qs(`#${kind}-modal-done`);
+    if (d) d.addEventListener('click', () => closeModal(id));
+  });
 
   qs('#modal-n-reason').addEventListener('click', e => { if (e.target === qs('#modal-n-reason')) closeModal('modal-n-reason'); });
   qs('#n-reason-close').addEventListener('click',  () => closeModal('modal-n-reason'));
